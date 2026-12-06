@@ -80,12 +80,25 @@ answer carries at most 20 tiles (the backend's cap): beyond that the tiles say
 - **Tile chart**: one KLineChart per tile **only while it is near the
   viewport** (the strip's IntersectionObserver, as today); a tile that scrolls
   away disposes its chart, so at most about a dozen charts exist at once.
-  - Candle type `area`, close = the point's value; the line colour follows
-    the day's tone (up/down/neutral, settings override).
+  - Time spacing (0.3.1): `dayPlot` cuts each session into steps of the
+    tile's cadence (the most common gap between its points, normally a
+    minute) from its open to its close, sessions end to end, and puts each
+    point in the step that holds its time; without sessions the steps run
+    from the first point to the last. The chart gets one bar a step, so a
+    point sits at its clock time; an empty step is a bar with no value,
+    which KLineChart leaves out of the range. A tile has at most 20,000 steps
+    (five 24-hour days at a minute is 7,200); past that the step widens.
+  - The line: KLineChart's own area line would join across empty steps, so
+    it is hidden (candle type `area` stays for the range) and the
+    `bdobb_day_line` indicator draws the line and its fill in segments that
+    break at empty steps and at session boundaries, a lone point as a dot,
+    the newest point as the end dot; the colour follows the day's tone
+    (up/down/neutral, settings override).
   - Zoom and scroll off (`setZoomEnabled(false)`, `setScrollEnabled(false)`),
     so the tile's click-to-select and drag-to-reorder keep working; all bars
     fitted to the tile width.
-  - Previous close: a `horizontalStraightLine` overlay per session reference.
+  - Previous close: a `horizontalSegment` overlay per session reference,
+    from the session's first step to its last.
     Session boundaries: `verticalStraightLine` overlays.
   - Percent scale: values converted to percent from the baseline before
     they reach the chart (as `dayScale` does), axis labels with `%`.
@@ -103,11 +116,11 @@ answer carries at most 20 tiles (the backend's cap): beyond that the tiles say
 
 ### What looks different
 
-- **Time axis**: KLineChart spaces bars by index, not by clock time. Minutes
-  with no trade and the overnight gaps between sessions close up; sessions
-  stay marked by their dividers. The SVG strip spaced points by time. Nothing
-  is synthesised to fill gaps (as today: "No quote synthesis"); a null value
-  is left out.
+- **Time axis**: as the SVG strip, points sit at their clock time within
+  each session and overnight closes up (0.3.1; 0.3.0 spaced bars by index).
+  Nothing is synthesised (as today: "No quote synthesis"): a step with no
+  trade stays empty and the line breaks there. The tooltip snaps to the
+  nearest point.
 - The footer drops bdobb's own timings ("250ms flush", "History: 15s"), which a
   FINOS host would not know.
 - Memory: a few canvases per visible tile instead of one SVG path.

@@ -150,48 +150,95 @@ export const baselineOf = (tile: DayTile) => tile.chart_previous_close === undef
 
 /** One plotted bar: a point with a value, its session, its plotted value (price, or percent from the baseline). */
 export type DayBar = { timestamp: number; time: string; price: number; value: number; session: number };
+/** One step of clock time in a session; `bar` is the point in it, or null where nothing traded. */
+export type DaySlot = { timestamp: number; session: number; bar: DayBar | null };
 export type DayPlot = {
+  /** The points with a value. */
   bars: DayBar[];
-  /** Previous closes, one per session (or one across the day), as plotted values. */
+  /** Every step of each session in order, sessions end to end: what the chart draws, one slot a bar, so points sit at their clock time. */
+  slots: DaySlot[];
+  /** Previous closes, one per session (or one across the day), as plotted values, from the session's first slot to its last. */
   references: { from: number; to: number; value: number }[];
-  /** Timestamps where a later session opens. */
+  /** Slot timestamps where a later session opens. */
   dividers: number[];
   /** False when the percent scale has no baseline to measure from. */
   available: boolean;
 };
 
+/** Slots a tile may have: five 24-hour days at one minute is 7,200. Past this the step widens. */
+export const MAX_DAY_SLOTS = 20000;
+
+/** The tile's cadence: the most common gap between its points' times (null values count, they keep the clock), at least a second. */
+function stepOf(times: number[]): number {
+  const counts = new Map<number, number>();
+  for (let i = 1; i < times.length; i++) {
+    const gap = times[i] - times[i - 1];
+    if (gap > 0) counts.set(gap, (counts.get(gap) ?? 0) + 1);
+  }
+  let step = 60000, seen = 0;
+  for (const [gap, n] of counts) if (n > seen || (n === seen && gap < step)) { step = gap; seen = n; }
+  return Math.max(1000, step);
+}
+
 /**
- * A tile's points as chart bars. Null values are left out (nothing is
- * synthesised); the chart spaces bars by index, so gaps close up and the
- * session dividers mark the days.
+ * A tile's points on a clock-time grid, as the SVG strip spaced them: each
+ * session is cut into steps from its open to its close, sessions end to end
+ * (overnight closes up, each later session marked by a divider), and each
+ * point lands in the step that holds its time. A step with no point stays
+ * empty: nothing is synthesised, and the line breaks there. A point before a
+ * session's open or after the last close keeps to that session's edge, as in
+ * the SVG strip. Without sessions the grid runs from the first point to the
+ * last.
  */
 export function dayPlot(tile: DayTile, scale: "price" | "percent"): DayPlot {
   const baseline = baselineOf(tile);
-  if (scale === "percent" && (baseline === null || baseline === 0)) return { bars: [], references: [], dividers: [], available: false };
+  const none = { bars: [], slots: [], references: [], dividers: [], available: true };
+  if (scale === "percent" && (baseline === null || baseline === 0)) return { ...none, available: false };
   const plotted = (v: number) => scale === "percent" ? (v - baseline!) / baseline! * 100 : v;
-  const sessions = tile.sessions ?? [];
-  const sessionOf = (at: number) => sessions.findIndex((s) => at >= Date.parse(s.opened) && at < Date.parse(s.closed));
-  const bars: DayBar[] = [];
-  for (const p of tile.points) {
-    if (p.value === null) continue;
-    const timestamp = Date.parse(p.time);
-    bars.push({ timestamp, time: p.time, price: p.value, value: plotted(p.value), session: sessionOf(timestamp) });
+  const points = tile.points.map((p) => ({ ...p, at: Date.parse(p.time) })).filter((p) => Number.isFinite(p.at));
+  const valued = points.filter((p): p is typeof p & { value: number } => p.value !== null);
+  if (!valued.length) return none;
+
+  let step = stepOf(points.map((p) => p.at));
+  const sessions = (tile.sessions ?? []).map((s) => ({ ...s, open: Date.parse(s.opened), close: Date.parse(s.closed) }))
+    .filter((s) => Number.isFinite(s.open) && Number.isFinite(s.close) && s.close > s.open);
+  const ranges = sessions.length ? sessions.map((s) => ({ open: s.open, close: s.close }))
+    : [{ open: valued[0].at, close: valued.at(-1)!.at + step }];
+  const total = ranges.reduce((sum, r) => sum + (r.close - r.open), 0);
+  step = Math.max(step, Math.ceil(total / MAX_DAY_SLOTS / 1000) * 1000);
+
+  const slots: DaySlot[] = [];
+  const firstSlot: number[] = [], lastSlot: number[] = [];
+  for (const [i, r] of ranges.entries()) {
+    firstSlot.push(slots.length);
+    const count = Math.max(1, Math.ceil((r.close - r.open) / step));
+    for (let k = 0; k < count; k++) slots.push({ timestamp: r.open + k * step, session: sessions.length ? i : -1, bar: null });
+    lastSlot.push(slots.length - 1);
   }
+  const bars: DayBar[] = [];
+  for (const p of valued) {
+    let i = ranges.findIndex((r) => p.at < r.close);
+    const index = i < 0 ? slots.length - 1
+      : firstSlot[i] + Math.min(lastSlot[i] - firstSlot[i], Math.max(0, Math.floor((p.at - ranges[i].open) / step)));
+    if (i < 0) i = ranges.length - 1;
+    const bar = { timestamp: slots[index].timestamp, time: p.time, price: p.value, value: plotted(p.value), session: sessions.length ? i : -1 };
+    // Two points in one step: the later one is the step's value.
+    if (slots[index].bar) bars.splice(bars.indexOf(slots[index].bar!), 1);
+    slots[index].bar = bar;
+    bars.push(bar);
+  }
+
   const references: DayPlot["references"] = [];
   const dividers: number[] = [];
-  if (bars.length) {
-    if (sessions.length) {
-      for (const [i, s] of sessions.entries()) {
-        const inSession = bars.filter((b) => b.session === i);
-        if (!inSession.length) continue;
-        if (i > 0) dividers.push(inSession[0].timestamp);
-        if (typeof s.previous_close === "number") references.push({ from: inSession[0].timestamp, to: inSession.at(-1)!.timestamp, value: plotted(s.previous_close) });
-      }
-    } else if (baseline !== null) {
-      references.push({ from: bars[0].timestamp, to: bars.at(-1)!.timestamp, value: plotted(baseline) });
+  if (sessions.length) {
+    for (const [i, s] of sessions.entries()) {
+      if (i > 0) dividers.push(slots[firstSlot[i]].timestamp);
+      if (typeof s.previous_close === "number") references.push({ from: slots[firstSlot[i]].timestamp, to: slots[lastSlot[i]].timestamp, value: plotted(s.previous_close) });
     }
+  } else if (baseline !== null) {
+    references.push({ from: slots[0].timestamp, to: slots.at(-1)!.timestamp, value: plotted(baseline) });
   }
-  return { bars, references, dividers, available: true };
+  return { bars, slots, references, dividers, available: true };
 }
 
 /** Whether a reorder keeps the same entries. */

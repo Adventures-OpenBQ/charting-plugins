@@ -1,6 +1,7 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from "vitest";
-import { dayLayout, dayPlot, daySymbols, foldQuotes, readDayData, sameEntries, type DayQuote } from "../src/day/data";
+import { MAX_DAY_SLOTS, dayLayout, dayPlot, daySymbols, foldQuotes, readDayData, sameEntries, type DayQuote } from "../src/day/data";
+import { nearestBars } from "../src/day/tileChart";
 
 const tile = (symbol: string, extra: Record<string, unknown> = {}) => ({
   symbol, name: `${symbol} Inc`, session: { date: "2026-12-04", timezone: "America/New_York", label: "Regular", status: "closed" },
@@ -90,6 +91,74 @@ describe("dayPlot", () => {
     expect(plot.bars.map((b) => b.session)).toEqual([0, 1, 1]);
     expect(plot.dividers).toEqual([Date.parse("2026-12-04T14:30:00Z")]);
     expect(plot.references.map((r) => r.value)).toEqual([98, 100]);
+  });
+
+  it("spaces points by clock time: one slot a step from each open to its close, empty where nothing traded", () => {
+    const at = (t: string) => Date.parse(`2026-12-04T${t}:00Z`);
+    const plot = dayPlot(read({
+      sessions: [{ opened: "2026-12-04T14:30:00Z", closed: "2026-12-04T21:00:00Z", previous_close: 100 }],
+      points: [{ time: "2026-12-04T14:30:00Z", value: 101 }, { time: "2026-12-04T14:31:00Z", value: null }, { time: "2026-12-04T14:32:00Z", value: 102 },
+        { time: "2026-12-04T15:30:00Z", value: 103 }, { time: "2026-12-04T15:31:00Z", value: 104 }],
+    }), "price");
+    expect(plot.slots).toHaveLength(390);
+    expect(plot.slots[0]).toMatchObject({ timestamp: at("14:30"), session: 0, bar: { price: 101 } });
+    expect(plot.slots[1].bar).toBeNull();
+    expect(plot.slots[2].bar?.price).toBe(102);
+    expect(plot.slots.slice(3, 60).every((slot) => slot.bar === null)).toBe(true);
+    expect(plot.slots[60]).toMatchObject({ timestamp: at("15:30"), bar: { price: 103, time: "2026-12-04T15:30:00Z" } });
+    expect(plot.bars.map((b) => b.price)).toEqual([101, 102, 103, 104]);
+    expect(plot.references).toEqual([{ from: at("14:30"), to: at("20:59"), value: 100 }]);
+  });
+
+  it("closes up overnight: sessions end to end, a divider at each later open", () => {
+    const plot = dayPlot(read({
+      sessions: [
+        { opened: "2026-12-03T14:30:00Z", closed: "2026-12-03T21:00:00Z", previous_close: 98 },
+        { opened: "2026-12-04T14:30:00Z", closed: "2026-12-04T21:00:00Z", previous_close: 100 },
+      ],
+      points: [{ time: "2026-12-03T20:59:00Z", value: 99 }, { time: "2026-12-04T14:30:00Z", value: 101 }, { time: "2026-12-04T14:31:00Z", value: 102 }],
+    }), "price");
+    expect(plot.slots).toHaveLength(780);
+    expect(plot.slots[389]).toMatchObject({ session: 0, bar: { price: 99 } });
+    expect(plot.slots[390]).toMatchObject({ session: 1, bar: { price: 101 } });
+    expect(plot.dividers).toEqual([Date.parse("2026-12-04T14:30:00Z")]);
+    expect(plot.references.map((r) => [r.from, r.to])).toEqual([
+      [Date.parse("2026-12-03T14:30:00Z"), Date.parse("2026-12-03T20:59:00Z")],
+      [Date.parse("2026-12-04T14:30:00Z"), Date.parse("2026-12-04T20:59:00Z")],
+    ]);
+  });
+
+  it("keeps a point outside the sessions at the nearest session edge, as the SVG strip did", () => {
+    const plot = dayPlot(read({
+      sessions: [{ opened: "2026-12-04T14:30:00Z", closed: "2026-12-04T14:35:00Z" }],
+      points: [{ time: "2026-12-04T14:29:00Z", value: 1 }, { time: "2026-12-04T14:30:00Z", value: null }, { time: "2026-12-04T14:31:00Z", value: 2 },
+        { time: "2026-12-04T14:40:00Z", value: 3 }],
+    }), "price");
+    expect(plot.slots.map((slot) => slot.bar?.price ?? null)).toEqual([1, 2, null, null, 3]);
+  });
+
+  it("follows the tile's cadence, and widens the step only past the slot cap", () => {
+    const fiveMinute = dayPlot(read({
+      sessions: [{ opened: "2026-12-04T14:30:00Z", closed: "2026-12-04T21:00:00Z" }],
+      points: [{ time: "2026-12-04T14:30:00Z", value: 1 }, { time: "2026-12-04T14:35:00Z", value: 2 }, { time: "2026-12-04T14:40:00Z", value: 3 }],
+    }), "price");
+    expect(fiveMinute.slots).toHaveLength(78);
+    const seconds = Array.from({ length: 3 }, (_, i) => ({ time: new Date(Date.parse("2026-12-01T00:00:00Z") + i * 1000).toISOString(), value: i }));
+    const days = Array.from({ length: 5 }, (_, d) => ({ opened: `2026-12-0${d + 1}T00:00:00Z`, closed: `2026-12-0${d + 2}T00:00:00Z` }));
+    const capped = dayPlot(read({ sessions: days, points: seconds }), "price");
+    expect(capped.slots.length).toBeLessThanOrEqual(MAX_DAY_SLOTS);
+    expect(capped.slots.length).toBeGreaterThan(MAX_DAY_SLOTS * 0.9);
+  });
+
+  it("runs from the first point to the last without sessions", () => {
+    const plot = dayPlot(read(), "price");
+    expect(plot.slots.map((slot) => slot.bar?.price ?? null)).toEqual([100.5, null, 102]);
+  });
+
+  it("snaps the tooltip to the nearest real point", () => {
+    const plot = dayPlot(read({ points: [{ time: "2026-12-04T14:30:00Z", value: 1 }, { time: "2026-12-04T14:31:00Z", value: null },
+      { time: "2026-12-04T14:32:00Z", value: null }, { time: "2026-12-04T14:33:00Z", value: null }, { time: "2026-12-04T14:34:00Z", value: 5 }] }), "price");
+    expect(nearestBars(plot.slots).map((b) => b?.price)).toEqual([1, 1, 1, 5, 5]);
   });
 });
 

@@ -43,7 +43,7 @@ The one entry module picks the widget by `meta.widgetId`.
   synthesised. A tile with an error shows it in place of the line.
 - **Live:** `stream` events whose messages are live-grid rows (`{ symbol,
   price, change, change_percent, updated_ts }`, `change_percent` a fraction)
-  update each tile's heading and its last point; `stream-status` shows in the
+  update each tile's heading (price, change, line tone); `stream-status` shows in the
   footer.
 - **Params:** `symbol` (the watchlist, in order), `selected_symbol`, `rows`,
   `columns`, and `scale` (`price` or `percent` from the previous close).
@@ -52,9 +52,12 @@ The one entry module picks the widget by `meta.widgetId`.
   `symbol`; the `select` and `reorder` settings turn either off. The set of
   tiles near the viewport is written to card state as `{ visible }`
   (`core:state:write`), which bdobb uses to fetch only those tiles.
-- **Drawing:** a KLineChart area line per tile, only while the tile is near
-  the viewport; previous-close lines and session dividers as overlays; bars
-  spaced by index, so minutes without trades and overnight gaps close up.
+- **Drawing:** a KLineChart line per tile, only while the tile is near the
+  viewport. Points sit at their clock time: each session is cut into steps
+  (the tile's own cadence, normally a minute) from its open to its close, one
+  bar a step, sessions end to end, so overnight closes up and a divider marks
+  each later session. A step with no trade stays empty and the line breaks
+  there; nothing is synthesised. Previous-close lines span each session.
   Zoom and scroll are off so click and drag reach the strip.
 - **Settings** (`config`): `upColor`, `downColor`, `select`, `reorder`.
 - **Theme:** `{ mode, tokens }` mapped onto the strip's colours, with bdobb's
