@@ -245,6 +245,51 @@ affected unit suites, production build, the conformance check against the built
 packages, and a browser check of each card. Native (Tauri) installs on macOS are
 the owner's to run; recorded as not run until then.
 
+## As built (2026-12-06)
+
+What the build settled, and where it differs from the design above.
+
+- **Maps route arguments.** The design had the FINOS backend check each request
+  against the widget's declared sources. It cannot: the API sends a backend
+  `{ args, widget: { id, instanceId }, caller }` and no widget data
+  (`calls.py`). The route therefore takes `{ id, endpoint, kind, z?, x?, y? }`,
+  and the frame sends the declared source's endpoint and kind.
+  - FINOS: the backend applies bdobb's path rules (relative paths only, no
+    traversal or encoded separators, no sensitive names, no credential query
+    keys) and reads through the broker. What a request can reach is bounded by
+    the broker: the backend the organisation mapped to `map-backend`, below its
+    address, with the user's own access. It is not bounded to the widget's
+    declarations, which only bdobb can enforce. Raster tiles, terrain and
+    images are answered `{ error: { code: "binary_source" } }` without a read;
+    the frame stops asking for that source and names it in the card.
+  - bdobb (host change 4): the host resolves the source by `id` from the
+    card's own `data.map.sources`, as `resolveMapResource` does now, and
+    ignores `endpoint` and `kind`; it accepts those keys in the request.
+- **Maps handles.** Only `map` carries a definition schema. The IMF types
+  carry no `data.<type>` block, which FINOS accepts without a schema.
+- **Backend identity.** Python writes `__pycache__` beside the code once it
+  runs. The backend leaves it out of its version digest, so a running backend
+  still matches the approved package; deployers should also set
+  `PYTHONDONTWRITEBYTECODE=1` or run from a read-only copy.
+- **Licences** go into one `THIRD_PARTY_NOTICES.txt` per package, not
+  `licenses/<package>/`; the build fails when a bundled package has no licence
+  file. `integrity.json` is gone: FINOS's `checksum` replaces it.
+- **Dynamic code.** Vega (d3-dsv `new Function`, CrossFilter's method named
+  `eval`) and Maps (MapLibre's worker-plugin `globalThis.eval`) are patched at
+  build time; every build fails on upstream's own pattern.
+- **kline-charts** reads only FINOS traits. bdobb host change 8 therefore sends:
+  `data` = the seed bars (`{ bars }` or an array); `config` = `{ showVolume,
+  upColor, … }` flat, as FINOS widget settings are; params `symbol` and
+  `interval`; each batched tick as a `stream` event with messages
+  `{ op: "update", bars }` and a re-seed as `{ op: "replace", bars }`. The
+  restated host contract and its bdobb-side drift check are no longer needed for
+  kline-charts.
+- **Conformance** covers, per package: upstream `plugin_check` (ok for all
+  three), then frame cases in upstream's shell (vega 7, maps 5, kline-charts 6,
+  all passing). Maps' cases run the packaged backend with uvicorn behind a
+  stand-in broker, and the stub host refuses routes a widget does not declare.
+  The full upstream Docker stack was not run.
+
 ## Open points to check while building
 
 - Whether live-grid's `live_chart` entry sets `data.live_chart` (needs a
