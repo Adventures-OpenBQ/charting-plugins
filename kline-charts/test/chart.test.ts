@@ -159,6 +159,17 @@ describe("mountKlineCandleChart", () => {
     expect(el.style.backgroundColor).not.toBe(before);
   });
 
+  it("draws in the host's palette when one is given, at mount and on a re-theme", async () => {
+    const el = document.createElement("div");
+    const palette = { background: "#101820", text: "#eeeeee", grid: "#334455" };
+    const h = await mountKlineCandleChart(el, { theme: "dark", palette, colors: {}, showVolume: true, barSeconds: 60 });
+    expect(el.style.backgroundColor).toBe("rgb(16, 24, 32)");
+    expect(chart.setStyles.mock.calls.at(-1)![0]).toMatchObject({ grid: { horizontal: { color: "#334455" } }, xAxis: { tickText: { color: "#eeeeee" } } });
+    h.applyTheme("light", { background: "#fafafa", text: "#111111", grid: "#cccccc" });
+    expect(el.style.backgroundColor).toBe("rgb(250, 250, 250)");
+    expect(chart.setStyles.mock.calls.at(-1)![0].separator.color).toBe("#cccccc");
+  });
+
   it("leaves the wheel to the card: the library never sees it and the page may still scroll", async () => {
     const el = document.createElement("div");
     document.body.append(el);

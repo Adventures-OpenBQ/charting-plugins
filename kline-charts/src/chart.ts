@@ -1,6 +1,6 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only
 import { dispose as disposeChart, init, registerIndicator, type DeepPartial, type IndicatorTemplate, type KLineData, type Period, type Styles } from "klinecharts";
-import { CARD_BG, GRID, TEXT, type CandleChartHandle, type CandleColors, type UdfBar } from "./contract";
+import { CARD_BG, GRID, TEXT, type CandleChartHandle, type CandleColors, type Palette, type UdfBar } from "./contract";
 
 /**
  * The Live Chart's candles and volume on KLineChart (Apache-2.0, pinned at
@@ -19,7 +19,11 @@ export type KlineCandleOptions = {
   barSeconds?: number | null;
   /** The legend's title; the card's symbol. */
   symbol?: string;
+  /** The host's card colours; bdobb's for the theme when left out. */
+  palette?: Palette;
 };
+
+export const defaultPalette = (t: "dark" | "light"): Palette => ({ background: CARD_BG[t], text: TEXT[t], grid: GRID[t] });
 
 /** Lightweight Charts' own candle colours, so both engines look alike. */
 const UP = "#26a69a";
@@ -83,12 +87,12 @@ function toKline(b: UdfBar): KLineData {
     : { timestamp: b.time * 1000, open: b.close, high: b.close, low: b.close, close: b.close, volume: b.volume };
 }
 
-function themed(t: "dark" | "light", colors: CandleColors): DeepPartial<Styles> {
+function themed({ text, grid }: Palette, colors: CandleColors): DeepPartial<Styles> {
   const up = colors.upColor ?? UP;
   const down = colors.downColor ?? DOWN;
-  const axis = { axisLine: { color: GRID[t] }, tickLine: { color: GRID[t] }, tickText: { color: TEXT[t] } };
+  const axis = { axisLine: { color: grid }, tickLine: { color: grid }, tickText: { color: text } };
   return {
-    grid: { horizontal: { color: GRID[t] }, vertical: { color: GRID[t] } },
+    grid: { horizontal: { color: grid }, vertical: { color: grid } },
     candle: {
       bar: {
         compareRule: "current_open",
@@ -96,16 +100,16 @@ function themed(t: "dark" | "light", colors: CandleColors): DeepPartial<Styles> 
         upBorderColor: colors.borderUpColor ?? up, downBorderColor: colors.borderDownColor ?? down, noChangeBorderColor: colors.borderUpColor ?? up,
         upWickColor: colors.wickUpColor ?? up, downWickColor: colors.wickDownColor ?? down, noChangeWickColor: colors.wickUpColor ?? up,
       },
-      tooltip: { title: { color: TEXT[t], template: "{ticker}" }, legend: { color: TEXT[t] } },
+      tooltip: { title: { color: text, template: "{ticker}" }, legend: { color: text } },
     },
-    indicator: { tooltip: { title: { color: TEXT[t] }, legend: { color: TEXT[t] } } },
+    indicator: { tooltip: { title: { color: text }, legend: { color: text } } },
     xAxis: axis,
     yAxis: axis,
-    separator: { color: GRID[t] },
+    separator: { color: grid },
   };
 }
 
-export async function mountKlineCandleChart(el: HTMLElement, { theme, colors, showVolume, barSeconds, symbol = "" }: KlineCandleOptions): Promise<CandleChartHandle> {
+export async function mountKlineCandleChart(el: HTMLElement, { theme, colors, showVolume, barSeconds, symbol = "", palette }: KlineCandleOptions): Promise<CandleChartHandle> {
   if (!registered) {
     registerIndicator(volumeIndicator);
     registered = true;
@@ -119,15 +123,16 @@ export async function mountKlineCandleChart(el: HTMLElement, { theme, colors, sh
   el.append(host);
   const keepWheel = (event: WheelEvent) => event.stopPropagation();
   el.addEventListener("wheel", keepWheel, { capture: true });
-  const paint = (t: "dark" | "light") => { el.style.backgroundColor = CARD_BG[t]; };
-  paint(theme);
+  const paint = (p: Palette) => { el.style.backgroundColor = p.background; };
+  const first = palette ?? defaultPalette(theme);
+  paint(first);
 
   const chart = init(host);
   if (!chart) throw new Error("KLineChart could not start");
   // The library's container is overflow:hidden with overscroll-behavior:none,
   // which stops a wheel the library never saw from scrolling the dashboard.
   for (const child of host.children) if (child instanceof HTMLElement && child.style.overscrollBehavior === "none") child.style.overscrollBehavior = "auto";
-  chart.setStyles(themed(theme, colors));
+  chart.setStyles(themed(first, colors));
   // Intraday bars are read in the reader's own clock (the library's default
   // zone); daily bars are UTC dates, as the live grid writes them.
   const intraday = barSeconds != null && barSeconds < 86400;
@@ -167,9 +172,10 @@ export async function mountKlineCandleChart(el: HTMLElement, { theme, colors, sh
       const b = chart.getDataList().at(-1);
       return b && { time: b.timestamp / 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume ?? 0 };
     },
-    applyTheme(t) {
-      paint(t);
-      chart.setStyles(themed(t, colors));
+    applyTheme(t, p) {
+      const next = p ?? defaultPalette(t);
+      paint(next);
+      chart.setStyles(themed(next, colors));
     },
     dispose() {
       el.removeEventListener("wheel", keepWheel, { capture: true });

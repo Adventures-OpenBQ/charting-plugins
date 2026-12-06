@@ -1,46 +1,31 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only
-// Builds the installable add-in into dist/: Settings → Plugins installs that folder.
-import { build } from "esbuild";
-import { readFile, writeFile, mkdir, copyFile, rm, readdir } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+// Builds dist/bdobb-kline-charts/<version>/, which FINOS Workspace and bdobb both install.
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { bundle, bundledPackages, finish, notices, readJson } from "../tools/package.mjs";
 
-const root = dirname(fileURLToPath(import.meta.url)), out = join(root, "dist"), require = createRequire(import.meta.url);
-const lib = dirname(require.resolve("klinecharts/package.json"));
-const pkg = JSON.parse(await readFile(join(lib, "package.json"), "utf8"));
-if (pkg.version !== "10.1.1") throw Error(`Unreviewed KLineChart version ${pkg.version}`);
-
-await rm(out, { recursive: true, force: true });
-await mkdir(out, { recursive: true });
-await build({
-  entryPoints: [join(root, "src/render.ts")], outfile: join(out, "entry.js"),
-  bundle: true, minify: true, format: "esm", target: "safari16.4", legalComments: "eof", logLevel: "warning",
+const root = dirname(fileURLToPath(import.meta.url));
+const pkg = readJson(join(root, "package.json"));
+const manifest = readJson(join(root, "src/plugin.json"));
+for (const [name, version] of Object.entries(pkg.dependencies)) {
+  const installed = readJson(join(root, "node_modules", name, "package.json")).version;
+  if (installed !== version) throw new Error(`${name} ${installed} is installed; package.json pins ${version}`);
+}
+// Safari 16.4 is the oldest WebKit bdobb's macOS app runs on.
+const { code, metafile } = await bundle({ root, entry: "src/render.ts", target: "safari16.4" });
+// KLineChart's LICENSE and NOTICE come with its package entry; Apache-2.0 §4(d)
+// has the NOTICE travel. It also carries the licence of the Lightweight Charts
+// code it contains (its NOTICE names TradingView for that reason).
+const lib = join(root, "node_modules", "klinecharts");
+const extra = readdirSync(join(lib, "licenses")).sort()
+  .map((name) => ({ name: `klinecharts licenses/${name}`, text: readFileSync(join(lib, "licenses", name), "utf8") }));
+finish({
+  root, manifest, version: pkg.version,
+  files: {
+    "entry.js": code,
+    "entry.css": readFileSync(join(root, "src/style.css")),
+    "THIRD_PARTY_NOTICES.txt": notices({ title: `${manifest.name} ${pkg.version}`, packages: bundledPackages(root, metafile), extra }),
+    "LICENSE": readFileSync(join(root, "..", "LICENSE")),
+  },
 });
-await copyFile(join(root, "src/style.css"), join(out, "entry.css"));
-await copyFile(join(root, "plugin.json"), join(out, "plugin.json"));
-
-// KLineChart's own LICENSE and NOTICE, and the licence of the Lightweight Charts
-// code it contains (its NOTICE names TradingView for that reason). Apache-2.0
-// §4(d) requires the NOTICE text to travel with the distribution.
-const notices = [
-  "KLineChart Live Chart add-in third-party notices",
-  `\n--- klinecharts@${pkg.version} (${pkg.license}) ---`,
-  await readFile(join(lib, "LICENSE"), "utf8"),
-  "\n--- klinecharts NOTICE ---",
-  await readFile(join(lib, "NOTICE"), "utf8"),
-];
-for (const name of (await readdir(join(lib, "licenses"))).sort()) {
-  notices.push(`\n--- klinecharts licenses/${name} ---`, await readFile(join(lib, "licenses", name), "utf8"));
-}
-await writeFile(join(out, "THIRD_PARTY_NOTICES.txt"), notices.join("\n\n") + "\n");
-
-const own = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-const files = {};
-for (const file of ["entry.js", "entry.css", "plugin.json", "THIRD_PARTY_NOTICES.txt"]) {
-  const bytes = await readFile(join(out, file));
-  files[file] = { size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
-}
-await writeFile(join(out, "integrity.json"), JSON.stringify({ version: own.version, files }, null, 2) + "\n");
-console.log(`Built KLineChart add-in: ${Object.keys(files).length} pinned local files`);

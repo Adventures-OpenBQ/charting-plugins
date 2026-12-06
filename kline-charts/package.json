@@ -1,19 +1,24 @@
 {
-  "name": "@bdobb/kline-charts-addin",
-  "version": "0.1.0",
+  "name": "@charting-plugins/kline-charts",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@10.34.4",
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "conformance": "node ../conformance/check.mjs ."
   },
   "dependencies": {
     "klinecharts": "10.1.1"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
-    "typescript": "5.9.3"
-  }
+    "jsdom": "25.0.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  },
+  "description": "KLineChart live candles as a FINOS Workspace plugin, for FINOS Workspace and bdobb."
 }

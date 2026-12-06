@@ -1,0 +1,132 @@
+{
+  "manifestVersion": 1,
+  "id": "bdobb-kline-charts",
+  "version": "0.0.0",
+  "name": "KLineChart Live Chart",
+  "description": "Live candles and volume drawn with KLineChart, from an endpoint's bars and a stream's updates.",
+  "publisher": {
+    "name": "SecretoftheUniverse.com LLC"
+  },
+  "host": {
+    "api": 1,
+    "afm": "0.11"
+  },
+  "entry": {
+    "module": "entry.js",
+    "styles": [
+      "entry.css"
+    ]
+  },
+  "contributes": {
+    "widgets": [
+      {
+        "id": "live_chart_kline",
+        "name": "Live Chart (KLineChart)",
+        "category": "Charts",
+        "description": "Live candles and volume drawn with KLineChart.",
+        "handles": [
+          {
+            "type": "live_chart",
+            "response": {
+              "description": "Bars as an array or as { bars }: each { time | date | timestamp, open, high, low, close, volume }, the time in seconds, milliseconds or ISO 8601. A stream sends { op: replace | update, bars }."
+            }
+          },
+          {
+            "type": "kline-live-chart",
+            "response": {
+              "description": "Bars as an array or as { bars }: each { time | date | timestamp, open, high, low, close, volume }, the time in seconds, milliseconds or ISO 8601. A stream sends { op: replace | update, bars }."
+            }
+          }
+        ],
+        "permissions": [
+          "core:data:read",
+          "core:data:stream"
+        ],
+        "model": {
+          "traits": {
+            "data": {
+              "bind": "data",
+              "access": "read"
+            },
+            "theme": {
+              "bind": "theme",
+              "access": "read"
+            },
+            "config": {
+              "bind": "config",
+              "access": "read"
+            },
+            "symbol": {
+              "bind": "param:symbol",
+              "access": "read"
+            },
+            "interval": {
+              "bind": "param:interval",
+              "access": "read"
+            }
+          }
+        },
+        "settings": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "showVolume": {
+                "type": "boolean",
+                "title": "Volume pane"
+              },
+              "upColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Up candle colour"
+              },
+              "downColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Down candle colour"
+              },
+              "borderUpColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Up candle border"
+              },
+              "borderDownColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Down candle border"
+              },
+              "wickUpColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Up wick colour"
+              },
+              "wickDownColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Down wick colour"
+              },
+              "volumeUpColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Up volume colour"
+              },
+              "volumeDownColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Down volume colour"
+              }
+            }
+          },
+          "defaults": {
+            "showVolume": true
+          }
+        },
+        "grid": {
+          "w": 20,
+          "h": 12,
+          "minW": 6,
+          "minH": 6
+        }
+      }
+    ]
+  }
+}
