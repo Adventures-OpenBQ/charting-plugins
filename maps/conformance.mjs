@@ -157,6 +157,21 @@ export const cases = [
     },
   },
   {
+    name: "finos-reach-narrowed",
+    host: { theme: theme("dark"), data: rows, definition: { ...points, sources: [{ ...districts, id: "positions", name: "Positions", endpoint: "api/positions.json" }] }, params: {} },
+    routes: { "map-resource": mapResource },
+    allowConsole: [/Failed to load resource/i],
+    async steps(h) {
+      h.expect(await ready(h), "the map to finish loading");
+      const before = brokerCalls.length;
+      await toggle(h, "positions");
+      await h.wait(1500);
+      h.expect(brokerCalls.length === before, "no broker read for a path outside the source prefix");
+      const text = await status(h);
+      h.expect(/^Positions: /.test(text) && /under \/maps\//.test(text), `the source named with the narrowing (got ${text})`);
+    },
+  },
+  {
     name: "theme-switch",
     host: { theme: theme("dark"), data: rows, definition: points, params: {} },
     routes: { "map-resource": mapResource },

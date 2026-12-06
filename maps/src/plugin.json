@@ -20,7 +20,7 @@
   "dataSources": [
     {
       "id": "map-backend",
-      "purpose": "Reads the GeoJSON files that a map widget declares in data.map.sources, below the backend that the organization maps to this data source."
+      "purpose": "Reads GeoJSON files (.geojson, .json) that a map widget declares, only under the deployment's source paths (default /maps/), with no query string. Never tiles, images or other paths."
     }
   ],
   "server": {

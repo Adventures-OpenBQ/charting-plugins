@@ -11,7 +11,7 @@ from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 from identity import identity, version_digest  # noqa: E402
-from resources import Refused, broker_request  # noqa: E402
+from resources import Refused, broker_request, source_prefixes  # noqa: E402
 from server import create_app  # noqa: E402
 
 API, ORIGIN = "http://api:8000", "http://localhost:3000"
@@ -56,12 +56,12 @@ class TestIdentity:
 class TestRoute:
     def test_geojson_is_read_through_the_broker_with_the_call_token(self):
         seen: list[httpx.Request] = []
-        answer = call(broker(seen=seen), {**GEO, "endpoint": "/maps/sources/districts.geojson?year=2026"})
+        answer = call(broker(seen=seen), {**GEO, "endpoint": "/maps/sources/districts.geojson"})
         assert answer.status_code == 200 and answer.json() == {"geojson": FEATURES}
         (request,) = seen
         assert str(request.url) == f"{API}/internal/plugin-broker/data/map-backend"
         assert request.headers["X-Workspace-Call"] == "ws1.token" and request.headers["Origin"] == ORIGIN
-        assert json.loads(request.content) == {"path": "/maps/sources/districts.geojson", "method": "GET", "query": {"year": "2026"}}
+        assert json.loads(request.content) == {"path": "/maps/sources/districts.geojson", "method": "GET", "query": {}}
 
     def test_geojson_served_as_text_is_parsed(self):
         text = {"status": 200, "content_type": "application/geo+json", "body": json.dumps(FEATURES)}
@@ -102,17 +102,17 @@ class TestEndpointRules:
     @pytest.mark.parametrize(
         "endpoint",
         [
-            "https://tiles.example.org/a.geojson",
-            "//evil.example/a.geojson",
+            "https://tiles.example.org/maps/a.geojson",
+            "//evil.example/maps/a.geojson",
             "maps/../secrets.geojson",
             "maps/%2e%2e/x.geojson",
             "maps%2fx.geojson",
+            "maps/a%20b.geojson",
             "maps\\x.geojson",
             "maps/.env",
             "maps/credentials.json",
             "maps/x.geojson?api_key=1",
-            "maps/x.geojson?Access-Token=1",
-            "maps/x.geojson?a=1&a=2",
+            "maps/x.geojson?year=2026",
             "maps/x.geojson#frag",
             "maps/{z}.geojson",
             "maps/x\n.geojson",
@@ -123,9 +123,35 @@ class TestEndpointRules:
         with pytest.raises(Refused):
             broker_request(endpoint)
 
-    def test_a_relative_endpoint_is_a_path_below_the_backend(self):
-        assert broker_request("maps/sources/a b.geojson") == {"path": "/maps/sources/a b.geojson", "method": "GET", "query": {}}
+    @pytest.mark.parametrize("endpoint", ["api/v1/positions.json", "mapsx/a.geojson", "maps.geojson", "/maps.json", "data/maps/a.geojson"])
+    def test_only_files_under_the_source_prefixes(self, endpoint):
+        with pytest.raises(Refused, match="under /maps/"):
+            broker_request(endpoint)
 
+    @pytest.mark.parametrize("endpoint", ["maps/tiles/0/0/0.png", "maps/districts.csv", "maps/districts.kml", "maps/geojson"])
+    def test_only_geojson_files(self, endpoint):
+        with pytest.raises(Refused, match="GeoJSON file"):
+            broker_request(endpoint)
+
+    def test_a_plain_geojson_path_under_the_prefix_is_read(self):
+        assert broker_request("maps/sources/a b.geojson") == {"path": "/maps/sources/a b.geojson", "method": "GET", "query": {}}
+        assert broker_request("/maps/x.JSON")["path"] == "/maps/x.JSON"
+
+    def test_the_deployment_sets_the_prefixes(self):
+        prefixes = source_prefixes(" /geo/shapes/ , /maps/ ")
+        assert prefixes == ("/geo/shapes/", "/maps/")
+        assert broker_request("geo/shapes/us.geojson", prefixes)["path"] == "/geo/shapes/us.geojson"
+        with pytest.raises(Refused):
+            broker_request("geo/other.geojson", prefixes)
+        assert source_prefixes(None) == source_prefixes("") == ("/maps/",)
+        for bad in ["/", "maps/", "/maps", "/a/../b/", "/a%2f/"]:
+            with pytest.raises(ValueError):
+                source_prefixes(bad)
+
+    def test_a_route_call_outside_the_prefix_is_refused_without_a_read(self):
+        seen: list[httpx.Request] = []
+        error = call(broker(seen=seen), {**GEO, "endpoint": "api/positions.json"}).json()["error"]
+        assert error["code"] == "out_of_scope" and "/maps/" in error["message"] and not seen
 
 def test_bytecode_caches_are_not_package_files(tmp_path):
     (tmp_path / "backend").mkdir()

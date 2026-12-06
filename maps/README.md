@@ -11,19 +11,31 @@ FINOS Workspace. The same built folder installs in FINOS Workspace and in bdobb
 - **Offline geography:** countries, US states and places ship in
   `assets/geography.json` (Natural Earth, us-atlas); nothing is geocoded online.
 - **Declared sources** (`data.map.sources`) are read through the `map-resource`
-  backend route, never from the frame:
-  - in **bdobb** the host answers the route itself, from the card's own
-    declarations and backend, with every kind: GeoJSON, images, raster tiles
-    and terrain;
-  - in **FINOS Workspace** the packaged backend (`backend/`) reads GeoJSON
-    through the API's plugin broker, from the backend that the organisation
-    maps to the `map-backend` data source, with the user's own access. The
-    broker carries JSON and text only, so raster tiles, terrain and images are
-    refused, and the card names the source and says why.
+  backend route, never from the frame. The two hosts answer it differently; see
+  [Declared sources in each host](#declared-sources-in-each-host).
 - **Theme:** follows the host's `theme.mode`.
 - **Permissions:** `core:data:read`, `core:backend:call`, `core:params:write`,
   `core:state:write`. No network, no policy additions, no dynamic code. See
   `WORKER.md` for the two reviewed MapLibre build patches.
+
+## Declared sources in each host
+
+The widget sends the same request to both: the source's `id`, `endpoint` and
+`kind`, and tile coordinates for tiles. What happens next is the host's.
+
+| | bdobb | FINOS Workspace |
+|---|---|---|
+| Who answers | The host itself, in process | The packaged backend, a separate process the deployer runs, reached through the API |
+| What it trusts | The card's own `data.map.sources`, looked up by `id`; the frame's `endpoint` is ignored | Only the frame's `endpoint`: the API gives a backend no widget data |
+| What a request can reach | Exactly the sources the card declares, on the card's own backend | GeoJSON files under the deployment's source paths (default `/maps/`) on the backend the organisation maps to `map-backend` |
+| Kinds | GeoJSON, images, raster tiles, terrain | GeoJSON only: the broker carries JSON and text, not bytes |
+| Endpoints | Paths with queries; tile templates | Plain file paths: no query, no escapes, `.geojson` or `.json` |
+| Hops for one read | Frame → host → backend | Frame → web app → API → plugin backend → API broker → backend |
+| Credentials | Added by the host after the scope check | Added by the API's broker; the plugin never holds them |
+
+bdobb can bound each read to the card's declarations because the host that
+draws the card also holds its definition. FINOS Workspace separates the two, so
+its plugin backend can only be narrowed by rule.
 
 ## Build and check
 
@@ -51,12 +63,13 @@ part of a route call, and answers broker reads with a stand-in.
   cd bdobb-maps/<version>/backend
   pip install -r requirements.txt
   PYTHONDONTWRITEBYTECODE=1 WORKSPACE_API_URL=http://api:8000 WORKSPACE_ORIGIN=https://workspace.example.org \
-    uvicorn server:main --factory --host 0.0.0.0 --port 8080
+    MAPS_SOURCE_PREFIXES=/maps/ uvicorn server:main --factory --host 0.0.0.0 --port 8080
   ```
 
   List it in `WIDGET_PLUGIN_BACKENDS` (`{"bdobb-maps": "http://<gateway>:<port>"}`)
   and map the `map-backend` data source to the backend that serves the map
-  files. The backend reports the package's version digest as its identity, so
+  files. `MAPS_SOURCE_PREFIXES` (comma-separated, each starting and ending with
+  `/`) names the paths the map files sit under; the backend reads nothing else. The backend reports the package's version digest as its identity, so
   it must run the approved files unchanged; Python's `__pycache__` is left out
   of that digest.
 - **bdobb:** Settings → Plugins → Install, and pick the same folder. bdobb does

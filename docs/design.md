@@ -254,12 +254,14 @@ What the build settled, and where it differs from the design above.
   `{ args, widget: { id, instanceId }, caller }` and no widget data
   (`calls.py`). The route therefore takes `{ id, endpoint, kind, z?, x?, y? }`,
   and the frame sends the declared source's endpoint and kind.
-  - FINOS: the backend applies bdobb's path rules (relative paths only, no
-    traversal or encoded separators, no sensitive names, no credential query
-    keys) and reads through the broker. What a request can reach is bounded by
-    the broker: the backend the organisation mapped to `map-backend`, below its
-    address, with the user's own access. It is not bounded to the widget's
-    declarations, which only bdobb can enforce. Raster tiles, terrain and
+  - FINOS (narrowed, owner ruling 2026-12-06): the backend accepts only a
+    plain file path (no query, no percent-escapes, no traversal, none of
+    bdobb's sensitive names), ending `.geojson` or `.json`, under one of the
+    deployment's source prefixes (`MAPS_SOURCE_PREFIXES`, default `/maps/`).
+    It then reads through the broker: the backend the organisation mapped to
+    `map-backend`, with the user's own access. Anything else is refused
+    without a read. It is still not bounded to the widget's declarations,
+    which only bdobb can enforce; the Maps README compares the two hosts. Raster tiles, terrain and
     images are answered `{ error: { code: "binary_source" } }` without a read;
     the frame stops asking for that source and names it in the card.
   - bdobb (host change 4): the host resolves the source by `id` from the
@@ -286,7 +288,7 @@ What the build settled, and where it differs from the design above.
   kline-charts.
 - **Conformance** covers, per package: upstream `plugin_check` (ok for all
   three), then frame cases in upstream's shell (vega 7, maps 5, kline-charts 6,
-  all passing). Maps' cases run the packaged backend with uvicorn behind a
+  all passing; Maps now 6). Maps' cases run the packaged backend with uvicorn behind a
   stand-in broker, and the stub host refuses routes a widget does not declare.
   The full upstream Docker stack was not run.
 
