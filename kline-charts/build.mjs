@@ -24,7 +24,8 @@ finish({
   root, manifest, version: pkg.version,
   files: {
     "entry.js": code,
-    "entry.css": readFileSync(join(root, "src/style.css")),
+    // One stylesheet for both widgets: the Live Chart's, then the Day Chart strip's.
+    "entry.css": Buffer.concat([readFileSync(join(root, "src/style.css")), readFileSync(join(root, "src/day/style.css"))]),
     "THIRD_PARTY_NOTICES.txt": notices({ title: `${manifest.name} ${pkg.version}`, packages: bundledPackages(root, metafile), extra }),
     "LICENSE": readFileSync(join(root, "..", "LICENSE")),
   },

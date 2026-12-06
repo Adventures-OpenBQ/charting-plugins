@@ -2,6 +2,7 @@
 import { intervalSeconds, readSeries, readStreamMessage } from "./bars";
 import { defaultPalette, mountKlineCandleChart } from "./chart";
 import type { CandleChartHandle, CandleColors, Palette, UdfBar } from "./contract";
+import { renderDayChart, type DayModel } from "./day/render";
 
 /**
  * The anywidget entry, on FINOS Workspace traits and events only, so FINOS
@@ -60,7 +61,15 @@ export function colorsOf(config: unknown): CandleColors {
 
 const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 64) : "");
 
+/** The Day Chart widget binds `meta`; the Live Chart (which never did) is the default. */
+export const DAY_CHART_WIDGET = "day_chart_kline";
+const widgetOf = (model: Model) => {
+  const meta = (model as unknown as { get(name: string): unknown }).get("meta");
+  return record(meta) && typeof meta.widgetId === "string" ? meta.widgetId : undefined;
+};
+
 export async function render({ model, el, signal }: { model: Model; el: HTMLElement; signal?: AbortSignal }) {
+  if (widgetOf(model) === DAY_CHART_WIDGET) return renderDayChart({ model: model as unknown as DayModel, el });
   const root = document.createElement("div");
   root.className = "live-candle";
   const plot = document.createElement("div");

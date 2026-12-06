@@ -1,8 +1,12 @@
-# KLineChart Live Chart
+# KLineChart charts
 
-Live candles and volume drawn with KLineChart 10.1.1, as a FINOS Workspace
-widget plugin. The same built folder installs in FINOS Workspace and in bdobb
-(from v10), where it draws the native Live Chart.
+Two widgets drawn with KLineChart 10.1.1, as one FINOS Workspace plugin: the
+**Live Chart** (candles and volume) and the **Day Chart** (a strip of intraday
+lines, one tile per symbol). The same built folder installs in FINOS Workspace
+and in bdobb (from v10), where it draws the native Live Chart and Day Chart.
+The one entry module picks the widget by `meta.widgetId`.
+
+## Live Chart (`live_chart_kline`)
 
 - **Handles** `live_chart` (live-grid's widget type) and `kline-live-chart`.
 - **Data:** the endpoint answers bars, as an array or as `{ bars }` (live-grid's
@@ -28,6 +32,35 @@ widget plugin. The same built folder installs in FINOS Workspace and in bdobb
 - **Permissions:** `core:data:read`, `core:data:stream`. No network, no policy
   additions, no dynamic code. The wheel scrolls the dashboard, not the chart;
   dragging pans.
+
+## Day Chart (`day_chart_kline`)
+
+- **Handles** `day_chart` (bdobb's widget type).
+- **Data:** the backend's `day_charts` answer, `{ schema_version: 1, tiles }`
+  (at most 50 tiles), with an optional `logos: { SYMBOL: "data:image/...;base64,..." }`.
+  A tile has its symbol, name, sessions (open, close, previous close, time
+  zone) and points `{ time, value }`; a null value is left out, nothing is
+  synthesised. A tile with an error shows it in place of the line.
+- **Live:** `stream` events whose messages are live-grid rows (`{ symbol,
+  price, change, change_percent, updated_ts }`, `change_percent` a fraction)
+  update each tile's heading and its last point; `stream-status` shows in the
+  footer.
+- **Params:** `symbol` (the watchlist, in order), `selected_symbol`, `rows`,
+  `columns`, and `scale` (`price` or `percent` from the previous close).
+- **Writes:** with `core:params:write`, a click or Enter writes
+  `selected_symbol`, and dragging a tile or Alt+Arrow writes the reordered
+  `symbol`; the `select` and `reorder` settings turn either off. The set of
+  tiles near the viewport is written to card state as `{ visible }`
+  (`core:state:write`), which bdobb uses to fetch only those tiles.
+- **Drawing:** a KLineChart area line per tile, only while the tile is near
+  the viewport; previous-close lines and session dividers as overlays; bars
+  spaced by index, so minutes without trades and overnight gaps close up.
+  Zoom and scroll are off so click and drag reach the strip.
+- **Settings** (`config`): `upColor`, `downColor`, `select`, `reorder`.
+- **Theme:** `{ mode, tokens }` mapped onto the strip's colours, with bdobb's
+  palette for the mode where a token is missing.
+- **Permissions:** `core:data:read`, `core:data:stream`, `core:params:write`,
+  `core:state:write`.
 
 ## Build and check
 

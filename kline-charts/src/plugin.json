@@ -2,8 +2,8 @@
   "manifestVersion": 1,
   "id": "bdobb-kline-charts",
   "version": "0.0.0",
-  "name": "KLineChart Live Chart",
-  "description": "Live candles and volume drawn with KLineChart, from an endpoint's bars and a stream's updates.",
+  "name": "KLineChart charts",
+  "description": "Live candles and Day Chart lines drawn with KLineChart, from an endpoint's answer and a stream's updates.",
   "publisher": {
     "name": "SecretoftheUniverse.com LLC"
   },
@@ -125,6 +125,109 @@
           "h": 12,
           "minW": 6,
           "minH": 6
+        }
+      },
+      {
+        "id": "day_chart_kline",
+        "name": "Day Chart (KLineChart)",
+        "category": "Charts",
+        "description": "A strip of intraday lines, one tile per symbol, with live quotes, selection and reordering.",
+        "handles": [
+          {
+            "type": "day_chart",
+            "response": {
+              "description": "The day_charts answer { schema_version: 1, tiles: [{ symbol, name, session, previous_close, price, change, points: [{ time, value }], sessions, status }] }, optionally logos: { SYMBOL: data URL }. A stream sends live-grid rows { symbol, price, change, change_percent, updated_ts }."
+            }
+          }
+        ],
+        "permissions": [
+          "core:data:read",
+          "core:data:stream",
+          "core:params:write",
+          "core:state:write"
+        ],
+        "model": {
+          "traits": {
+            "meta": {
+              "bind": "meta",
+              "access": "read"
+            },
+            "data": {
+              "bind": "data",
+              "access": "read"
+            },
+            "theme": {
+              "bind": "theme",
+              "access": "read"
+            },
+            "config": {
+              "bind": "config",
+              "access": "read"
+            },
+            "capabilities": {
+              "bind": "capabilities",
+              "access": "read"
+            },
+            "symbol": {
+              "bind": "param:symbol",
+              "access": "readwrite"
+            },
+            "selected": {
+              "bind": "param:selected_symbol",
+              "access": "readwrite"
+            },
+            "rows": {
+              "bind": "param:rows",
+              "access": "read"
+            },
+            "columns": {
+              "bind": "param:columns",
+              "access": "read"
+            },
+            "scale": {
+              "bind": "param:scale",
+              "access": "read"
+            },
+            "view": {
+              "bind": "state",
+              "access": "readwrite"
+            }
+          }
+        },
+        "settings": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "upColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Up line colour"
+              },
+              "downColor": {
+                "type": "string",
+                "maxLength": 32,
+                "title": "Down line colour"
+              },
+              "select": {
+                "type": "boolean",
+                "title": "Click a tile to select its symbol"
+              },
+              "reorder": {
+                "type": "boolean",
+                "title": "Drag tiles to reorder"
+              }
+            }
+          },
+          "defaults": {
+            "select": true,
+            "reorder": true
+          }
+        },
+        "grid": {
+          "w": 16,
+          "h": 7,
+          "minW": 6,
+          "minH": 5
         }
       }
     ]

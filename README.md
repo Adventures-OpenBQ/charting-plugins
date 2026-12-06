@@ -9,7 +9,7 @@ Three chart widgets as FINOS Workspace plugins. Each builds one folder,
 |---|---|---|---|
 | [vega](vega/README.md) | `bdobb-vega` | Vega-Lite and Vega specifications (`chart-vegalite`, `vega-lite`) | v3 |
 | [maps](maps/README.md) | `bdobb-maps` | MapLibre maps of rows, regions, GeoJSON and map files (`map`, IMF maps), with a backend route for declared sources | v3 |
-| [kline-charts](kline-charts/README.md) | `bdobb-kline-charts` | KLineChart live candles and volume (`live_chart`, `kline-live-chart`) | v10 |
+| [kline-charts](kline-charts/README.md) | `bdobb-kline-charts` | KLineChart live candles and volume (`live_chart`, `kline-live-chart`), and the Day Chart strip of intraday lines (`day_chart`) | v10 |
 
 Every plugin reads only FINOS traits and messages (`data`, `definition`,
 `theme`, `config`, params, `stream` events), asks for no network and carries
@@ -20,6 +20,7 @@ no dynamic code.
 ```
 LICENSE              AGPL-3.0-only
 docs/design.md       the design, its rulings and what the build settled
+docs/day-chart-design.md   the Day Chart widget in kline-charts
 docs/provenance.md   donor commits from bdobb, and the upstream reference
 tools/               shared packaging: bundle, notices, FINOS checksum, layout
 conformance/         FINOS checks: upstream's validator and frame, a stub host

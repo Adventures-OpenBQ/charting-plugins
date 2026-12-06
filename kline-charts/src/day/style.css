@@ -1,0 +1,37 @@
+/* Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only */
+/* Day Chart strip: from bdobb v10 (2f1eb35) plugins/day-charts/dayChart.css and frame.css; the SVG line rules became the KLineChart plot's. */
+.day-chart-root [hidden] { display:none !important; }
+.day-chart-root { width:100%; height:100%; background:var(--bg-card); color:var(--text); font:13px system-ui, sans-serif; }
+.day-chart { height:100%; min-height:0; display:flex; flex-direction:column; }
+.day-chart > .empty-state { flex:1; min-height:0; display:grid; place-items:center; margin:0; color:var(--text-muted); }
+.day-chart-strip { flex:1; min-height:0; overflow:auto; display:grid; align-items:stretch; gap:12px; padding:10px; touch-action:pan-x pan-y; }
+.day-chart-horizontal { overscroll-behavior-x:contain; }
+.day-chart-vertical { overscroll-behavior-y:contain; }
+.day-chart-tile { min-width:0; min-height:180px; border:1px solid var(--border); border-radius:8px; padding:12px 6px; display:flex; flex-direction:column; justify-content:flex-start; box-sizing:border-box; }
+.day-chart-tile[tabindex] { cursor:pointer; }
+.day-chart-selected { outline:2px solid var(--accent); outline-offset:-2px; }
+.day-chart-tile:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.day-chart-reorderable { user-select:none; }
+.day-chart-reorderable .day-chart-top { cursor:grab; touch-action:none; }
+.day-chart-tile.day-chart-drop-target { outline:2px dashed var(--accent); outline-offset:-3px; }
+.day-chart-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.day-chart-heading { flex:1; display:flex; align-items:center; gap:6px; min-width:0; }
+.day-chart-heading > div { min-width:0; }
+.day-chart-heading strong { font-size:12px; }
+.day-chart-logo { display:grid; place-items:center; width:24px; height:24px; flex-shrink:0; border-radius:50%; background:var(--bg-elevated); color:var(--text-muted); font-size:12px; }
+.day-chart-logo img { width:100%; height:100%; object-fit:contain; border-radius:50%; }
+.day-chart-name { display:block; font-size:11px; opacity:.65; max-width:115px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.day-chart-quote { flex-shrink:0; text-align:right; }
+.day-chart-price { font-size:20px; font-variant-numeric:tabular-nums; }
+.day-chart-change { font-size:12px; font-variant-numeric:tabular-nums; }
+.day-chart-up { color:var(--positive); }
+.day-chart-down { color:var(--negative); }
+.day-chart-neutral { color:var(--text-muted); }
+.day-chart-plot { flex:1; min-height:70px; position:relative; margin-top:4px; }
+.day-chart-canvas { position:absolute; inset:0; }
+.day-chart-tooltip { position:absolute; top:2px; left:4px; max-width:calc(100% - 8px); box-sizing:border-box; z-index:2; padding:6px 8px; border:1px solid var(--border); border-radius:4px; background:var(--bg-elevated); color:var(--text); font-size:11px; line-height:1.5; pointer-events:none; box-shadow:0 2px 8px #0003; }
+.day-chart-empty { flex:1; min-height:90px; display:grid; place-items:center; font-size:12px; opacity:.65; margin:0; }
+.day-chart-footer { flex-shrink:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:4px 10px; border-top:1px solid var(--border); font-size:10px; opacity:.8; }
+.day-chart-footer > span { flex:1 1 230px; min-width:0; overflow-wrap:anywhere; }
+.day-chart-nav { flex-shrink:0; display:flex; gap:2px; }
+.day-chart-nav button { background:var(--bg-elevated); color:var(--text); border:1px solid var(--border); border-radius:4px; font-size:11px; padding:1px 6px; cursor:pointer; }

@@ -97,3 +97,66 @@ export const cases = [
     },
   },
 ];
+
+// Day Chart (day_chart_kline): the strip in upstream's frame, from a day_charts answer, params and stream rows.
+const dayTile = (symbol, prev, drift) => {
+  const points = Array.from({ length: 390 }, (_, i) => ({ time: new Date(start + i * 60_000).toISOString(), value: +(prev + Math.sin(i / 30) * 2 + drift * i / 390).toFixed(2) }));
+  const price = points.at(-1).value;
+  return { symbol, name: `${symbol} Inc`, logo_path: null, session: { date: "2026-12-04", timezone: "America/New_York", label: "Regular", status: "closed" },
+    previous_close: prev, price, change: +(price - prev).toFixed(2), change_percent: +((price - prev) / prev * 100).toFixed(2), points, sessions: [],
+    as_of: points.at(-1).time, status: "ok", source: "eodhd", coverage: null };
+};
+const dayAnswer = { schema_version: 1, tiles: [dayTile("AAPL", 190, 3), dayTile("MSFT", 410, -4), dayTile("NVDA", 140, 2), dayTile("TSLA", 250, -1)] };
+const dayParams = { symbol: "AAPL,MSFT,NVDA,TSLA", selected_symbol: "MSFT", rows: "", columns: "", scale: "price" };
+const dayHost = (extra = {}) => ({ theme: theme("dark"), data: dayAnswer, params: dayParams, config: {}, ...extra });
+const tileText = (h, i, selector) => h.frame().evaluate(([i, s]) => document.querySelectorAll(".day-chart-tile")[i]?.querySelector(s)?.textContent ?? "", [i, selector]);
+const writes = async (h) => (await h.report()).writes;
+
+cases.push(
+  {
+    name: "day-strip",
+    widget: "day_chart_kline",
+    host: dayHost(),
+    async steps(h) {
+      await h.wait(600);
+      h.expect((await h.frame().locator(".day-chart-tile").count()) === 4, "a tile per watchlist entry");
+      h.expect((await h.frame().locator(".day-chart-canvas canvas").count()) > 0, "KLineChart's canvases in the tiles");
+      h.expect((await tileText(h, 0, ".day-chart-price")) === dayAnswer.tiles[0].price.toFixed(2), "the tile's price");
+      h.expect((await h.frame().locator(".day-chart-selected").count()) === 1, "the selected tile marked");
+      const views = (await writes(h)).filter((w) => "view" in w);
+      h.expect(views.length > 0 && Array.isArray(views.at(-1).view.visible), `the visible tiles written as card state (got ${JSON.stringify(views)})`);
+    },
+  },
+  {
+    name: "day-select-and-reorder-write-params",
+    widget: "day_chart_kline",
+    host: dayHost(),
+    async steps(h) {
+      await h.wait(600);
+      await h.frame().locator(".day-chart-tile").nth(2).click();
+      await h.frame().locator(".day-chart-tile").first().focus();
+      await h.frame().locator(".day-chart-tile").first().press("Alt+ArrowRight");
+      await h.wait(200);
+      const w = await writes(h);
+      h.expect(w.some((x) => x.selected === "NVDA"), `selected_symbol written (got ${JSON.stringify(w)})`);
+      h.expect(w.some((x) => x.symbol === "MSFT,AAPL,NVDA,TSLA"), `the reordered watchlist written (got ${JSON.stringify(w)})`);
+    },
+  },
+  {
+    name: "day-stream-quotes-and-percent",
+    widget: "day_chart_kline",
+    host: dayHost(),
+    async steps(h) {
+      await h.wait(600);
+      await h.event({ kind: "workspace-event", name: "stream-status", state: "live" });
+      await h.event({ kind: "workspace-event", name: "stream", messages: [{ symbol: "AAPL", price: 201.5, change: 11.5, change_percent: 0.0605, updated_ts: "2026-12-04T21:30:00Z" }] });
+      await h.wait(150);
+      h.expect((await tileText(h, 0, ".day-chart-price")) === "201.50", "a live-grid row updates the tile's price");
+      h.expect((await h.frame().evaluate(() => document.querySelector("[role=status]")?.textContent ?? "")).includes("Quotes: connected"), "the stream status in the footer");
+      await h.push({ params: { ...dayParams, scale: "percent" } });
+      await h.wait(400);
+      h.expect((await h.frame().evaluate(() => document.querySelector("[role=status]")?.textContent ?? "")).includes("% from close"), "the percent scale");
+      await h.shot("percent");
+    },
+  },
+);
