@@ -1,0 +1,23 @@
+{
+  "name": "@charting-plugins/vega",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "description": "Vega and Vega-Lite charts as a FINOS Workspace plugin, for FINOS Workspace and bdobb.",
+  "packageManager": "pnpm@10.34.4",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "conformance": "node ../conformance/check.mjs ."
+  },
+  "dependencies": {
+    "vega": "6.4.0",
+    "vega-interpreter": "2.3.2",
+    "vega-lite": "6.5.0"
+  },
+  "devDependencies": {
+    "jsdom": "25.0.1",
+    "vitest": "4.1.12"
+  }
+}

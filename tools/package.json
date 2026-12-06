@@ -1,0 +1,10 @@
+{
+  "name": "@charting-plugins/tools",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@10.34.4",
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
