@@ -1,31 +1,48 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only
 export type Invoke = (name: string,args: Record<string,unknown>,options?:{signal?:AbortSignal;timeout?:number})=>Promise<[unknown,DataView[]]>;
 const canceled=()=>new Error("Map resource request canceled");
-/** The frame has no network access. All reads are named host capabilities. */
+const ROUTE="map-resource";
+const MAX_BYTES=8*1024*1024;
+/** The frame has no network access. Package files come from core:asset:read and
+ * declared map sources from the map-resource backend route. */
 export class PackageResources {
   private readonly controller=new AbortController();
   private readonly urls=new Set<string>();
   private active=0;
-  private sequence=0;
-  private readonly prefix=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,"0")).join("");
+  private readonly refused=new Map<string,string>();
   private readonly waiting:{start:()=>void;cancel:()=>void}[]=[];
   constructor(private readonly invoke:Invoke) {}
-  private async read(name:string,args:Record<string,unknown>,signal?:AbortSignal) {
+  private async call(name:string,args:Record<string,unknown>,signal?:AbortSignal) {
     if(this.controller.signal.aborted || signal?.aborted)throw canceled();
     const combined=signal ? AbortSignal.any([signal,this.controller.signal]) : this.controller.signal;
-    const requestId=name==="core:map:resource"?`${this.prefix}_${++this.sequence}`:undefined;
-    const cancel=()=>{if(requestId)void Promise.resolve().then(()=>this.invoke("core:map:cancel",{requestId},{timeout:1000})).catch(()=>{});};
-    combined.addEventListener("abort",cancel,{once:true});
-    let result:[unknown,DataView[]];
-    try{result=await this.invoke(name,requestId?{...args,requestId}:args,{signal:combined,timeout:9000});}
-    finally{combined.removeEventListener("abort",cancel);}
-    const [meta,buffers]=result;
+    const result=await this.invoke(name,args,{signal:combined,timeout:9000});
     if(combined.aborted)throw canceled();
+    return result;
+  }
+  private static bytes([meta,buffers]:[unknown,DataView[]]) {
     if(!meta || typeof meta!=="object" || !Array.isArray(buffers) || buffers.length!==1 || !(buffers[0] instanceof DataView))throw Error("Invalid map resource buffer");
-    const v=buffers[0];if(v.byteLength>8*1024*1024 || (meta as {size?:unknown}).size!==v.byteLength)throw Error("Invalid map resource buffer size");
+    const v=buffers[0];if(v.byteLength>MAX_BYTES || (meta as {size?:unknown}).size!==v.byteLength)throw Error("Invalid map resource buffer size");
     return v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength) as ArrayBuffer;
   }
-  asset(path:string) {return this.read("core:asset:read",{path});}
+  /** One route, two hosts: bdobb answers with the resource's bytes as a buffer;
+   * a FINOS Workspace backend answers JSON, {geojson} or {error:{message}}. */
+  private async route(request:Record<string,unknown>,signal?:AbortSignal):Promise<ArrayBuffer> {
+    const refused=typeof request.id==="string" ? this.refused.get(request.id) : undefined;if(refused)throw Error(refused);
+    const result=await this.call("core:backend:call",{route:ROUTE,args:request},signal);
+    if(Array.isArray(result[1]) && result[1].length)return PackageResources.bytes(result);
+    const value=result[0] as {geojson?:unknown;error?:{message?:unknown}}|null;
+    if(value && typeof value==="object" && value.error && typeof value.error.message==="string") {
+      const message=value.error.message.slice(0,300);
+      // A source the backend cannot carry stays refused: no call per tile.
+      if((value.error as {code?:unknown}).code==="binary_source" && typeof request.id==="string")this.refused.set(request.id,message);
+      throw Error(message);
+    }
+    if(!value || typeof value!=="object" || typeof value.geojson!=="object" || value.geojson===null)throw Error("Invalid map resource answer");
+    const bytes=new TextEncoder().encode(JSON.stringify(value.geojson));
+    if(bytes.byteLength>MAX_BYTES)throw Error("Invalid map resource buffer size");
+    return bytes.buffer as ArrayBuffer;
+  }
+  async asset(path:string) {return PackageResources.bytes(await this.call("core:asset:read",{path}));}
   map(request:Record<string,unknown>,signal?:AbortSignal):Promise<ArrayBuffer> {
     if(this.controller.signal.aborted || signal?.aborted)return Promise.reject(canceled());
     if(this.waiting.length>=64)return Promise.reject(Error("Map resource queue is full"));
@@ -35,7 +52,7 @@ export class PackageResources {
       const entry={
         start:()=>{
           cleanup();this.active++;
-          this.read("core:map:resource",request,signal).then(resolve,reject).finally(()=>{this.active--;this.waiting.shift()?.start();});
+          this.route(request,signal).then(resolve,reject).finally(()=>{this.active--;this.waiting.shift()?.start();});
         },
         cancel:()=>{cleanup();const i=this.waiting.indexOf(entry);if(i>=0)this.waiting.splice(i,1);reject(canceled());},
       };

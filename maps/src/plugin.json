@@ -1,0 +1,385 @@
+{
+  "manifestVersion": 1,
+  "id": "bdobb-maps",
+  "version": "0.0.0",
+  "name": "Maps",
+  "description": "MapLibre maps of rows, GeoJSON, KML, GPX, KMZ and shapefiles, with packaged offline geography and declared map sources.",
+  "publisher": {
+    "name": "SecretoftheUniverse.com LLC"
+  },
+  "host": {
+    "api": 1,
+    "afm": "0.11"
+  },
+  "entry": {
+    "module": "entry.js",
+    "styles": [
+      "entry.css"
+    ]
+  },
+  "dataSources": [
+    {
+      "id": "map-backend",
+      "purpose": "Reads the GeoJSON files that a map widget declares in data.map.sources, below the backend that the organization maps to this data source."
+    }
+  ],
+  "server": {
+    "backend": {
+      "protocol": 1,
+      "routes": [
+        {
+          "id": "map-resource",
+          "args": {
+            "id": {
+              "type": "string",
+              "maxLength": 128,
+              "required": true
+            },
+            "endpoint": {
+              "type": "string",
+              "maxLength": 2048,
+              "required": true
+            },
+            "kind": {
+              "type": "enum",
+              "values": [
+                "geojson",
+                "image",
+                "raster-tiles",
+                "raster-dem"
+              ],
+              "required": true
+            },
+            "z": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 22
+            },
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4194303
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4194303
+            }
+          },
+          "response": {
+            "maxBytes": 5242880,
+            "timeoutMs": 8000
+          }
+        }
+      ]
+    }
+  },
+  "contributes": {
+    "widgets": [
+      {
+        "id": "map",
+        "name": "Map",
+        "category": "Maps",
+        "description": "Draws a map widget's rows, regions, flows and files on MapLibre.",
+        "handles": [
+          {
+            "type": "map",
+            "definition": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "lat": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "lon": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "city": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "country": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "state": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "radius": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "size": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "height": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "marker": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "markerColor": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "tag": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "category": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "meaning": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "time": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "valueLabel": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "props": {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "sources": {
+                  "type": "array",
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "kind",
+                      "endpoint"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "kind": {
+                        "enum": [
+                          "geojson",
+                          "image",
+                          "raster-tiles",
+                          "raster-dem"
+                        ]
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "attribution": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "role": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "opacity": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minzoom": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 22
+                      },
+                      "maxzoom": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 22
+                      },
+                      "bounds": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        }
+                      },
+                      "tileSize": {
+                        "enum": [
+                          128,
+                          256,
+                          512,
+                          1024
+                        ]
+                      },
+                      "encoding": {
+                        "enum": [
+                          "mapbox",
+                          "terrarium"
+                        ]
+                      },
+                      "coordinates": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "array",
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                          }
+                        }
+                      },
+                      "visible": {
+                        "type": "boolean"
+                      },
+                      "layers": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "type"
+                          ],
+                          "properties": {
+                            "type": {
+                              "enum": [
+                                "fill",
+                                "line"
+                              ]
+                            },
+                            "color": {
+                              "type": [
+                                "string",
+                                "object"
+                              ],
+                              "maxLength": 64,
+                              "additionalProperties": false,
+                              "required": [
+                                "property",
+                                "domain"
+                              ],
+                              "properties": {
+                                "property": {
+                                  "type": "string",
+                                  "maxLength": 128
+                                },
+                                "scale": {
+                                  "enum": [
+                                    "sequential"
+                                  ]
+                                },
+                                "domain": {
+                                  "type": "array",
+                                  "maxItems": 2,
+                                  "items": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "opacity": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "width": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 20
+                            },
+                            "label": {
+                              "type": "string",
+                              "maxLength": 128
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "imf-shipping-map"
+          },
+          {
+            "type": "imf-portwatch-map"
+          }
+        ],
+        "permissions": [
+          "core:data:read",
+          "core:backend:call",
+          "core:params:write",
+          "core:state:write"
+        ],
+        "server": {
+          "routes": [
+            "map-resource"
+          ]
+        },
+        "model": {
+          "traits": {
+            "data": {
+              "bind": "data",
+              "access": "read"
+            },
+            "definition": {
+              "bind": "definition",
+              "access": "read"
+            },
+            "params": {
+              "bind": "params",
+              "access": "readwrite"
+            },
+            "theme": {
+              "bind": "theme",
+              "access": "read"
+            },
+            "state": {
+              "bind": "state",
+              "access": "readwrite"
+            }
+          }
+        },
+        "grid": {
+          "w": 20,
+          "h": 15,
+          "minW": 8,
+          "minH": 8
+        }
+      }
+    ]
+  }
+}

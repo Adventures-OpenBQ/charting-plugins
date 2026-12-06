@@ -37,6 +37,14 @@ function fitGlobe(map:LibreMap,canvas:HTMLElement,center:[number,number]) {
 }
 function featurePoints(features:MapFeature[]) {return features.flatMap(f=>coordinates(f.geometry?.coordinates));}
 /** All imported code/worker/CSS lives in the package; no basemap service. */
+/** A declared source that fails names itself and carries the host's or the
+ * backend's reason (FINOS Workspace refuses binary sources with a message). */
+export function sourceFailure(event:{sourceId?:unknown;error?:unknown},sources:RecordValue[]):string|undefined {
+  const id=typeof event.sourceId==="string" && event.sourceId.startsWith("declared-") ? event.sourceId.slice(9) : undefined;
+  const source=id===undefined ? undefined : sources.find(s=>s.id===id);if(!source)return;
+  const reason=event.error instanceof Error && event.error.message ? event.error.message.slice(0,300) : "it could not be read";
+  return `${typeof source.name==="string" ? source.name : id}: ${reason}`;
+}
 export async function render({model,el,signal,experimental}:Input) {
   const resources=new PackageResources(experimental.invoke);
   let dead=false,map:LibreMap|undefined,generation=0;
@@ -66,7 +74,7 @@ export async function render({model,el,signal,experimental}:Input) {
     } finally { resizing=false; }
   });
   observer.observe(canvas);
-  const events=["change:data","change:widgetData","change:params","change:theme"];
+  const events=["change:data","change:definition","change:params","change:theme"];
   let workerUrl:string;
   let geography:Geography;
   try {
@@ -82,7 +90,7 @@ export async function render({model,el,signal,experimental}:Input) {
     if(dead)return;
     const current=++generation;releaseMap();declaredSources=[];embeddedImages={};root.setAttribute("aria-busy","true");status.textContent="Loading map…";
     try {
-      const params=model.get("params");let d=normalizeMap(model.get("data"),model.get("widgetData"),(params && typeof params==="object" ? params : {}) as RecordValue);
+      const params=model.get("params");let d=normalizeMap(model.get("data"),model.get("definition"),(params && typeof params==="object" ? params : {}) as RecordValue);
       const warnings:string[]=[];
       if(d.file) {
         const file=d.file;
@@ -92,7 +100,7 @@ export async function render({model,el,signal,experimental}:Input) {
         if(dead || current!==generation)return;
         warnings.push(...converted.warnings);
         embeddedImages=converted.images;
-        d=normalizeMap(converted.geojson,model.get("widgetData"));
+        d=normalizeMap(converted.geojson,model.get("definition"));
       }
       const selection = stateSelection(params);
       const saved = model.get("state");
@@ -126,7 +134,7 @@ export async function render({model,el,signal,experimental}:Input) {
       const active=new LibreMap({container:canvas,trackResize:false,style:{version:8,...(globe && {projection:{type:"globe" as const}}),sources:{},layers:[{id:"background",type:"background",paint:{"background-color":globe ? (dark ? "#174567" : "#96cce8") : dark ? "#172131" : "#e5edf5"}}]},center:d.view.center as [number,number]|undefined ?? [-96,38],zoom:d.view.zoom as number|undefined ?? 2,pitch:known.some(f=>typeof f.display.height==="number") ? 50 : 0,attributionControl:{compact:true,customAttribution:geography.attribution},renderWorldCopies:false});
       map=active;active.addControl(new NavigationControl(),"top-right");
       active.on("idle",()=>{if(!dead && current===generation)root.setAttribute("aria-busy","false");});
-      active.on("error",()=>{if(!dead && current===generation)status.textContent="Map worker or WebGL drawing failed. Reload this card; other widgets remain available.";});
+      active.on("error",event=>{if(!dead && current===generation)status.textContent=sourceFailure(event,declaredSources) ?? "Map worker or WebGL drawing failed. Reload this card; other widgets remain available.";});
       active.on("load",()=>{
         if(dead || current!==generation)return;
         try {

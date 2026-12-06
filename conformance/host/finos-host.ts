@@ -11,7 +11,7 @@ import { buildSrcdoc, FRAME_SANDBOX } from "../.upstream/frontend/src/plugins/fr
 import { AFM_VERSION, GuestMessageSchema, RUNTIME_VERSION, SHELL_PORT, SHELL_READY } from "../.upstream/frontend/src/plugins/protocol";
 
 type Binding = { bind: string; access?: "read" | "readwrite" };
-type Widget = { id: string; permissions?: string[]; model?: { traits?: Record<string, Binding> } };
+type Widget = { id: string; permissions?: string[]; model?: { traits?: Record<string, Binding> }; server?: { routes?: string[]; proxies?: string[] } };
 type HostState = {
   data?: unknown; params?: Record<string, unknown>; definition?: unknown; config?: Record<string, unknown>;
   state?: unknown; adminSettings?: Record<string, unknown>; theme: unknown; meta?: unknown;
@@ -88,7 +88,10 @@ async function invoke(id: number, name: string, msg: unknown) {
   if (name === "core:backend:call") {
     if (!perms.includes("core:backend:call")) return fail("not_granted", name);
     const { route, args } = (msg ?? {}) as { route?: string; args?: unknown };
-    const answer = route && spec.routes?.[route];
+    // authority.ts serverCallRequest: only routes the widget declares, args an object.
+    if (typeof route !== "string" || !(spec.widget.server?.routes ?? []).includes(route)) return fail("out_of_scope", `${route} is not one this widget declares`);
+    if (args !== undefined && (typeof args !== "object" || args === null || Array.isArray(args))) return fail("invalid_args", "args is an object");
+    const answer = spec.routes?.[route];
     if (!answer) return fail("unavailable", `route ${route} has no backend here`);
     try { return post({ t: "result", id, ok: true, value: await answer(args) }); }
     catch (error) { return fail("unavailable", String(error)); }

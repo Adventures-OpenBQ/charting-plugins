@@ -5,9 +5,9 @@ vi.mock('maplibre-gl',()=>({Map:class {addControl(){}on(name:string,fn:()=>void)
 vi.mock('../src/formats',()=>({readMapFile:calls.read}));
 import {render,type Model} from '../src/render';
 afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();document.body.replaceChildren();});
-async function run(data:unknown,widgetData:unknown){
+async function run(data:unknown,definition:unknown){
  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});vi.stubGlobal('URL',{createObjectURL:()=> 'blob:synthetic',revokeObjectURL:()=>{}});
- const state:Record<string,unknown>={data,widgetData,params:{}};
+ const state:Record<string,unknown>={data,definition,params:{}};
  const model:Model={get:k=>state[k],set:(k,v)=>{state[k]=v;},save_changes:()=>{},on:()=>{},off:()=>{}};
  const invoke=vi.fn().mockImplementation((_name,args)=>{const bytes=args.path==='assets/geography.json'?new TextEncoder().encode(JSON.stringify({version:1,attribution:'Synthetic',regions:{countries:{features:[]}},places:[],regionNames:{},countryNames:{}})):new Uint8Array([1]);return Promise.resolve([{size:bytes.length},[new DataView(bytes.buffer)]]);});
  const el=document.createElement('div');document.body.append(el);const dispose=await render({model,el,experimental:{invoke}});await Promise.resolve();return {el,dispose,invoke};

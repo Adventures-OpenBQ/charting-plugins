@@ -1,14 +1,16 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only
 import {expect,test,vi} from 'vitest';
 import {resourceUrl,resourceProtocol,sourceDefinition,embeddedOverlay} from '../src/sources';
-const sources=[{id:'tiles',kind:'raster-tiles',minzoom:0,maxzoom:8,tileSize:256,attribution:'Synthetic'},{id:'regions',kind:'geojson'},{id:'terrain',kind:'raster-dem',encoding:'terrarium'},{id:'image',kind:'image',coordinates:[[-98,45],[-86,45],[-86,38],[-98,38]]}];
+const sources=[{id:'tiles',kind:'raster-tiles',endpoint:'t/{z}/{x}/{y}.png',minzoom:0,maxzoom:8,tileSize:256,attribution:'Synthetic'},{id:'regions',kind:'geojson',endpoint:'regions.geojson'},{id:'terrain',kind:'raster-dem',encoding:'terrarium'},{id:'image',kind:'image',coordinates:[[-98,45],[-86,45],[-86,38],[-98,38]]}];
 test('custom protocol requests named declarations, passes cancellation, and parses GeoJSON',async()=>{
  const read=vi.fn().mockResolvedValue(new TextEncoder().encode('{"type":"FeatureCollection","features":[]}').buffer);
  const protocol=resourceProtocol(read,()=>sources,()=>({}),()=>1);
  const controller=new AbortController();
  const tile=await protocol({url:resourceUrl('tiles',true).replace('{z}','1').replace('{x}','0').replace('{y}','1')},controller);
- expect(new TextDecoder().decode(tile.data as ArrayBuffer)).toBe('{"type":"FeatureCollection","features":[]}');expect(read).toHaveBeenCalledWith({id:'tiles',z:1,x:0,y:1},controller.signal);
+ expect(new TextDecoder().decode(tile.data as ArrayBuffer)).toBe('{"type":"FeatureCollection","features":[]}');expect(read).toHaveBeenCalledWith({id:'tiles',endpoint:'t/{z}/{x}/{y}.png',kind:'raster-tiles',z:1,x:0,y:1},controller.signal);
+ expect(read).not.toHaveBeenCalledWith(expect.objectContaining({id:'regions'}),expect.anything());
  const geo=await protocol({url:resourceUrl('regions')},controller);expect(geo.data).toEqual({type:'FeatureCollection',features:[]});
+ expect(read).toHaveBeenLastCalledWith({id:'regions',endpoint:'regions.geojson',kind:'geojson'},controller.signal);
 });
 test('rejects foreign URLs, unknown ids, malformed/out-of-range tiles, and stale responses',async()=>{
  const read=vi.fn().mockResolvedValue(new ArrayBuffer(1));let generation=1;

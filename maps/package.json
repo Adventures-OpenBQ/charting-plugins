@@ -1,13 +1,15 @@
 {
-  "name": "@bdobb/maps-addin",
-  "version": "0.2.3",
+  "name": "@charting-plugins/maps",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@10.34.4",
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "conformance": "node ../conformance/check.mjs ."
   },
   "dependencies": {
     "@tmcw/togeojson": "7.1.4",
@@ -19,9 +21,12 @@
   "devDependencies": {
     "@maplibre/maplibre-gl-style-spec": "26.11.0",
     "esbuild": "0.25.12",
+    "jsdom": "25.0.1",
     "sane-topojson": "4.0.0",
     "topojson-client": "3.1.0",
     "typescript": "5.9.3",
-    "us-atlas": "3.0.1"
-  }
+    "us-atlas": "3.0.1",
+    "vitest": "4.1.12"
+  },
+  "description": "MapLibre maps as a FINOS Workspace plugin, for FINOS Workspace and bdobb."
 }

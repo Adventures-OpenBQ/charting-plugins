@@ -7,7 +7,7 @@ import {render,type Model} from "../src/render";
 afterEach(()=>{vi.unstubAllGlobals();calls.created=0;calls.read.mockReset();});
 function setup(){
  vi.stubGlobal("ResizeObserver",class{observe(){}disconnect(){}});vi.stubGlobal("URL",{createObjectURL:()=>"blob:synthetic",revokeObjectURL:()=>{}});
- const state:Record<string,unknown>={data:{kml:"first"},params:{},widgetData:{}};
+ const state:Record<string,unknown>={data:{kml:"first"},params:{},definition:{}};
  const listeners=new Map<string,()=>void>();
  const model:Model={get:k=>state[k],set:(k,v)=>{state[k]=v;},save_changes:()=>{},on:(k,fn)=>{listeners.set(k,fn);},off:k=>{listeners.delete(k);}};
  const invoke=vi.fn().mockImplementation((_name,args)=>{

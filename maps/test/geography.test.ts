@@ -1,11 +1,12 @@
 // Copyright 2026 SecretoftheUniverse.com LLC. SPDX-License-Identifier: AGPL-3.0-only
 import {expect,test} from "vitest";
 import {readFile} from "node:fs/promises";
-import {resolve} from "node:path";
+import {join} from "node:path";
+import {DIST} from "./dist";
 import {Geography} from "../src/geography";
 import {normalizeMap} from "../src/normalize";
 import fixtures from "./fixtures/reference.json";
-const data=async()=>JSON.parse(await readFile(resolve('plugins/maps/dist/assets/geography.json'),'utf8'));
+const data=async()=>JSON.parse(await readFile(join(DIST,'assets/geography.json'),'utf8'));
 test("pinned offline geography contains attributed real boundaries and all reference locations",async()=>{
  const g=new Geography(await data());
  for(const [set,code] of [['us-states','TX'],['us-counties','19001'],['countries','USA'],['admin1','CA-AB']])expect(g.region(set,code)?.type).toMatch(/Polygon/);

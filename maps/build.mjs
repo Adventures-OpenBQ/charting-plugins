@@ -6,10 +6,15 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname,join } from "node:path";
 import { createHash } from "node:crypto";
-const root=dirname(fileURLToPath(import.meta.url)),out=join(root,"dist"),require=createRequire(import.meta.url);
+import { finosChecksum, FINOS_MAX_FILES } from "../tools/package.mjs";
+const root=dirname(fileURLToPath(import.meta.url)),require=createRequire(import.meta.url);
+const own=JSON.parse(await readFile(join(root,"package.json"),"utf8"));
+const manifest=JSON.parse(await readFile(join(root,"src/plugin.json"),"utf8"));
+// FINOS layout: dist/<id>/<version>/, plugin.json last with version and checksum.
+const out=join(root,"dist",manifest.id,own.version);
 const lib=dirname(require.resolve("maplibre-gl/package.json"));
 if(JSON.parse(await readFile(join(lib,"package.json"),"utf8")).version!=="6.20.0")throw Error("Unreviewed MapLibre version");
-await rm(out,{recursive:true,force:true});await mkdir(join(out,"assets"),{recursive:true});
+await rm(join(root,"dist"),{recursive:true,force:true});await mkdir(join(out,"assets"),{recursive:true});
 const common={bundle:true,minify:true,target:"es2022",legalComments:"eof",logLevel:"warning"};
 // MapLibre 6.20's default opaque-origin worker factory fetches its blob and
 // converts it to a data URL. Both operations violate the host's locked CSP.
@@ -30,9 +35,21 @@ const workerFactoryPatch={name:"maplibre-local-classic-worker",setup(plugin){
   });
 }};
 await build({...common,entryPoints:[join(root,"src/render.ts")],outfile:join(out,"entry.js"),format:"esm",plugins:[workerFactoryPatch]});
-await build({...common,entryPoints:[join(lib,"dist/maplibre-gl-worker.mjs")],outfile:join(out,"assets/worker.cjs"),format:"iife"});
+// The worker's loadScript runs external worker plugins (the RTL text plugin and
+// the like) with globalThis.eval. Maps loads none, and neither host's frame
+// policy allows eval: replace that one call so the package holds no dynamic code.
+const workerEvalPatch={name:"maplibre-worker-no-eval",setup(plugin){
+  plugin.onLoad({filter:/maplibre-gl-worker\.mjs$/},async({path})=>{
+    const source=await readFile(path,"utf8"),find=/\belse globalThis\.eval\([A-Za-z_$][\w$]*\)\}/g;
+    if(source.match(find)?.length!==1 || /\beval\s*\(/.test(source.replace(find,"")))throw Error("MapLibre worker loadScript changed; review required");
+    return {contents:source.replace(find,'else throw new Error("Maps does not load external worker scripts")}'),loader:"js",resolveDir:dirname(path)};
+  });
+}};
+await build({...common,entryPoints:[join(lib,"dist/maplibre-gl-worker.mjs")],outfile:join(out,"assets/worker.cjs"),format:"iife",plugins:[workerEvalPatch]});
+// FINOS Workspace's validator warns on these; the package must hold none.
+for(const file of ["entry.js","assets/worker.cjs"])if(/\beval\s*\(|\bnew\s+Function\s*\(/.test(await readFile(join(out,file),"utf8")))throw Error(`Dynamic code in ${file}`);
 const css=await readFile(join(lib,"dist/maplibre-gl.css"),"utf8")+'\n'+await readFile(join(root,"src/style.css"),"utf8");
-await writeFile(join(out,"entry.css"),css);await copyFile(join(root,"plugin.json"),join(out,"plugin.json"));
+await writeFile(join(out,"entry.css"),css);await copyFile(join(root,"..","LICENSE"),join(out,"LICENSE"));
 await copyFile(join(lib,"LICENSE.txt"),join(out,"assets/MapLibre-LICENSE.txt"));
 const visited=new Set(),notices=["Maps add-in third-party notices", "MapLibre GL JS 6.20.0 has a package-local worker factory adaptation; see WORKER.md in source."];
 async function packageAt(name,from,optional=false) {
@@ -57,9 +74,14 @@ async function collectLicenses(dir) {
 for(const name of ["sane-topojson","us-atlas","topojson-client"])await collectLicenses(await packageAt(name,root));
 notices.push("Natural Earth geography and place data are public domain: https://www.naturalearthdata.com/about/terms-of-use/ . Boundary data include 2017 U.S. Census geography via us-atlas; dataset provenance is in assets/geography.json.");
 await buildGeography(root,out);
-const own=JSON.parse(await readFile(join(root,"package.json"),"utf8"));
 for(const name of Object.keys(own.dependencies).sort())await collectLicenses(await packageAt(name,root));
 await writeFile(join(out,"THIRD_PARTY_NOTICES.txt"),notices.join("\n\n")+"\n");
-const files={};for(const file of ["entry.js","entry.css","assets/worker.cjs","assets/geography.json","plugin.json","assets/MapLibre-LICENSE.txt","THIRD_PARTY_NOTICES.txt"]){const bytes=await readFile(join(out,file));files[file]={size:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")};}
-await writeFile(join(out,"integrity.json"),JSON.stringify({version:own.version,files},null,2)+'\n');
-console.log(`Built Maps add-in: ${Object.keys(files).length} pinned local files`);
+// The FINOS Workspace backend ships in the package: the API checks that the
+// running backend's version digest matches these exact files. bdobb ignores it.
+await mkdir(join(out,"backend"));
+for(const name of ["identity.py","resources.py","server.py","requirements.txt"])await copyFile(join(root,"backend",name),join(out,"backend",name));
+const built=(await readdir(out,{recursive:true,withFileTypes:true})).filter(e=>e.isFile()).length+1;
+if(built>FINOS_MAX_FILES)throw Error(`${built} files: over FINOS's ${FINOS_MAX_FILES}`);
+const checksum=finosChecksum(out);
+await writeFile(join(out,"plugin.json"),JSON.stringify({...manifest,version:own.version,checksum},null,2)+"\n");
+console.log(`Built Maps: dist/${manifest.id}/${own.version} (${built} files)\nchecksum ${checksum}`);

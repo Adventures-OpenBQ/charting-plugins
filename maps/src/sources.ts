@@ -16,7 +16,7 @@ export function resourceProtocol(read:(request:RecordValue,signal?:AbortSignal)=
   }
   if(url.hostname!=='resource')fail();const declared=sources();if(declared.length>32)fail();
   const source=declared.find(s=>s.id===id);if(!source)fail();
-  const request:RecordValue={id},tiled=source.kind==='raster-tiles' || source.kind==='raster-dem';
+  const request:RecordValue={id,endpoint:source.endpoint,kind:source.kind},tiled=source.kind==='raster-tiles' || source.kind==='raster-dem';
   if(tiled) {
    if(path.length!==4 || path.slice(1).some(v=>!/^\d{1,10}$/.test(v)))fail();
    const [z,x,y]=path.slice(1).map(Number),min=source.minzoom??0,max=source.maxzoom??22;
