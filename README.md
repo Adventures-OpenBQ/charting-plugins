@@ -2,7 +2,7 @@
 
 Three chart widgets as FINOS Workspace plugins. Each builds one folder,
 `dist/<id>/<version>/`, that installs unchanged in
-[FINOS Workspace](https://github.com/finos-labs/finos-workspace) and in bdobb
+[FINOS Workspace](https://github.com/finos-labs/finos-workspace) and in [BDOBB-Better Desktop for OpenBB](https://github.com/Adventures-OpenBQ/bdobb)
 (Adventures-OpenBQ/bdobb).
 
 | Plugin | Id | Draws | In bdobb from |
