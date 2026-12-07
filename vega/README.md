@@ -15,6 +15,7 @@ folder installs in FINOS Workspace and in bdobb (from v3).
 ## Build and check
 
 ```sh
+(cd ../tools && pnpm install --frozen-lockfile)   # once: the shared build tools (esbuild)
 pnpm install --frozen-lockfile
 node build.mjs                          # dist/bdobb-vega/<version>/
 pnpm test                               # unit and package tests

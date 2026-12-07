@@ -68,6 +68,7 @@ The one entry module picks the widget by `meta.widgetId`.
 ## Build and check
 
 ```sh
+(cd ../tools && pnpm install --frozen-lockfile)   # once: the shared build tools (esbuild)
 pnpm install --frozen-lockfile --ignore-scripts
 node build.mjs                          # dist/bdobb-kline-charts/<version>/
 pnpm test                               # unit and package tests

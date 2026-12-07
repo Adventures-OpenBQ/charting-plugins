@@ -40,6 +40,7 @@ its plugin backend can only be narrowed by rule.
 ## Build and check
 
 ```sh
+(cd ../tools && pnpm install --frozen-lockfile)   # once: the shared build tools (esbuild)
 pnpm install --frozen-lockfile --ignore-scripts
 node build.mjs                          # dist/bdobb-maps/<version>/
 pnpm test                               # unit tests

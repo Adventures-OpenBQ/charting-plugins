@@ -27,10 +27,17 @@ conformance/         FINOS checks: upstream's validator and frame, a stub host
 vega/  maps/  kline-charts/
 ```
 
+## Install without building
+
+Built ZIPs of each plugin, with `plugin.json` at the root, are attached to the
+[releases](https://github.com/Adventures-OpenBQ/charting-plugins/releases).
+In bdobb, install a ZIP from the Plugins settings.
+
 ## Check against FINOS Workspace
 
 ```sh
 conformance/upstream.sh                 # once: upstream at the pinned commit, its Python env
+cd tools && pnpm install --frozen-lockfile && cd ..        # once: the shared build tools (esbuild); every build needs them
 cd conformance && pnpm install --frozen-lockfile && cd ..
 cd <plugin> && pnpm install --frozen-lockfile --ignore-scripts && node build.mjs
 node ../conformance/check.mjs .         # plugin_check, then each case in conformance.mjs
