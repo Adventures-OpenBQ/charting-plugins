@@ -63,6 +63,57 @@ try{
   await frame.evaluate(()=>window.disposeMap());
   assert.equal(requests.filter(u=>/^https?:/.test(u)).length,1);assert.deepEqual(errors,[]);
   result={...result,status:"PASS",initial:data.view,afterDrag:camera,nearbyTouchOpenedDetails:true,tableRows:2};
+ } else if(mode==="point-clearance"){
+  await frame.waitForFunction(()=>document.querySelector('.bdobb-maps-status')?.textContent?.includes('36 features'));
+  const layer=frame.getByRole("checkbox").first();
+  const credit=frame.locator(".maplibregl-ctrl-attrib");
+  const checks=[];
+  for(const [width,height] of [[548,303],[320,230],[900,600],[548,303]]) {
+    await page.locator("iframe").evaluate((el,[w,h])=>{el.style.width=w+"px";el.style.height=h+"px";},[width,height]);
+    await frame.waitForFunction(w=>document.querySelector(".maplibregl-canvas").clientWidth===w,width);
+    if(!await credit.locator(".maplibregl-ctrl-attrib-inner").isVisible())await credit.locator("summary").click();
+    await frame.waitForTimeout(350);
+    await page.locator("iframe").screenshot({path:join(output,"points-"+width+"x"+height+".png")});
+    const rect=await credit.evaluate(el=>el.getBoundingClientRect().toJSON());
+    const canvas=await frame.locator(".maplibregl-canvas").evaluate(el=>el.getBoundingClientRect().toJSON());
+    await credit.evaluate(el=>el.style.opacity="0");
+    const image=()=>page.locator("iframe").screenshot().then(bytes=>bytes.toString("base64"));
+    const visible=await image();
+    await layer.uncheck();
+    await frame.waitForTimeout(350);
+    const hidden=await image();
+    await layer.check();
+    await credit.evaluate(el=>el.style.opacity="");
+    const {covered,painted}=await page.evaluate(async({visible,hidden,rect,canvas})=>{
+      async function pixels(src){
+        const img=new Image();img.src="data:image/png;base64,"+src;await img.decode();
+        const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+        const ctx=c.getContext("2d");ctx.drawImage(img,0,0);return ctx.getImageData(0,0,c.width,c.height);
+      }
+      const a=await pixels(visible),b=await pixels(hidden);let covered=0,painted=0;
+      for(let y=Math.ceil(canvas.top);y<canvas.bottom;y++)for(let x=Math.ceil(canvas.left);x<canvas.right;x++){
+        const i=(y*a.width+x)*4;
+        if(Math.max(...[0,1,2].map(k=>Math.abs(a.data[i+k]-b.data[i+k])))<12)continue;
+        painted++;
+        if(x>=rect.left && x<rect.right && y>=rect.top && y<rect.bottom)covered++;
+      }
+      return {covered,painted};
+    },{visible,hidden,rect,canvas});
+    checks.push({width,height,covered,painted});
+    assert(painted>100,"point layer must paint visible pixels");
+    assert.equal(covered,0,"point pixels behind attribution at "+width+"x"+height);
+  }
+  assert.equal(await frame.evaluate(()=>window.testModel.get("state")?.viewport),undefined);
+  await frame.getByRole("button",{name:"Zoom in",exact:true}).click();
+  await frame.waitForFunction(()=>window.testModel.get("state")?.viewport?.zoom>0);
+  const manual=await frame.evaluate(()=>window.testModel.get("state").viewport);
+  await credit.locator("summary").click();
+  await page.locator("iframe").evaluate(el=>el.style.width="650px");
+  await frame.waitForFunction(()=>document.querySelector(".maplibregl-canvas").clientWidth===650);
+  await frame.waitForTimeout(350);
+  assert.deepEqual(await frame.evaluate(()=>window.testModel.get("state").viewport),manual);
+  assert.deepEqual(errors,[]);
+  result={...result,status:"PASS",checks,manualCameraPreserved:true};
  } else if(mode!=="normal") {
   await frame.waitForFunction(()=>/worker failed|WebGL/i.test(document.querySelector('.bdobb-maps-status')?.textContent??''),undefined,{timeout:15000});
   assert(!errors.some(e=>e.includes("dispatchEvent")));

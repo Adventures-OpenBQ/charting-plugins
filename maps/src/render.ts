@@ -62,8 +62,9 @@ export async function render({model,el,signal,experimental}:Input) {
     if(Object.keys(edits).length){model.set("params",{...params,...edits});model.save_changes();}
   };
   let refitOnResize:(()=>void)|undefined;
+  let observedCredit:Element|null=null;
   let resizing=false;
-  const releaseMap=()=>{refitOnResize=undefined;markers.splice(0).forEach(m=>m.remove());map?.remove();map=undefined;controls.replaceChildren();root.querySelector(".bdobb-maps-table")?.remove();delete root.dataset.table;delete root.dataset.projection;};
+  const releaseMap=()=>{if(observedCredit)observer.unobserve(observedCredit);observedCredit=null;refitOnResize=undefined;markers.splice(0).forEach(m=>m.remove());map?.remove();map=undefined;controls.replaceChildren();root.querySelector(".bdobb-maps-table")?.remove();delete root.dataset.table;delete root.dataset.projection;};
   const dispose=()=>{if(dead)return;dead=true;generation++;observer.disconnect();releaseMap();resources.dispose();if(protocolRegistered)removeProtocol("bdobb-map");for(const event of events)model.off(event,update);signal?.removeEventListener("abort",dispose);root.remove();};
   const observer=new ResizeObserver(()=>{
     if(!map || !canvas.clientWidth || !canvas.clientHeight)return;
@@ -197,11 +198,14 @@ export async function render({model,el,signal,experimental}:Input) {
           if(!globe && points.length && !v.center && !v.bounds && !v.place) {
             const bounds=points.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[Infinity,Infinity,-Infinity,-Infinity]) as [number,number,number,number];
             if(bounds[0]===bounds[2] && bounds[1]===bounds[3])active.jumpTo({center:[bounds[0],bounds[1]],zoom:8});
-            else if(markers.length || known.some(f=>f.geometry?.type==="Polygon" || f.geometry?.type==="MultiPolygon")) {
+            else if(markers.length || known.some(f=>["Point","MultiPoint","Polygon","MultiPolygon"].includes(f.geometry?.type ?? ""))) {
+              const radius=known.reduce((largest,f)=>f.geometry?.type==="Point" || f.geometry?.type==="MultiPoint" ? Math.max(largest,typeof f.display.radius==="number" ? f.display.radius : 14) : largest,0);
+              observedCredit=canvas.querySelector(".maplibregl-ctrl-attrib");
+              if(observedCredit)observer.observe(observedCredit);
               const fit=()=>{
-                const credit=canvas.querySelector(".maplibregl-ctrl-attrib");
-                const creditHeight=credit?.getBoundingClientRect().height ?? 0;
-                const padding={top:25,right:45,bottom:Math.ceil(creditHeight)+20,left:45};
+                const creditHeight=observedCredit?.getBoundingClientRect().height ?? 0;
+                const side=Math.max(45,radius+1);
+                const padding={top:Math.max(25,radius+1),right:side,bottom:Math.ceil(creditHeight)+Math.max(20,radius+11),left:side};
                 active.fitBounds(bounds,{padding,duration:0,maxZoom:17});
               };
               fit();
