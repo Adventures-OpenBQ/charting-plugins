@@ -20,6 +20,8 @@ vi.mock("../src/chart", async (original) => ({
     return h;
   }),
 }));
+const hostFrame = vi.hoisted(() => vi.fn());
+vi.mock("../src/hostFrames", () => ({ hostFrame }));
 import { colorsOf, modeOf, paletteOf, render } from "../src/render";
 
 function model(initial: Record<string, unknown>) {
@@ -65,6 +67,14 @@ describe("render", () => {
     expect(chart().updates.map((b) => [b.time, b.close])).toEqual([[120, 3], [180, 4]]);
     m.emit({ kind: "workspace-event", name: "stream", messages: [{ op: "replace", bars: [{ time: 300, close: 5 }] }] });
     expect(chart().bars).toEqual([{ time: 300, close: 5, volume: 0 }]);
+  });
+
+  it("begins a frame on the host's refresh event", async () => {
+    const { m } = await mount({});
+    m.emit({ kind: "workspace-event", name: "stream", messages: [] });
+    expect(hostFrame).not.toHaveBeenCalled();
+    m.emit({ kind: "workspace-event", name: "refresh" });
+    expect(hostFrame).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the streamed bars across a rebuild for new settings, symbol or interval", async () => {

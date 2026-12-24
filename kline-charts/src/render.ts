@@ -2,6 +2,7 @@
 import { intervalSeconds, readSeries, readStreamMessage } from "./bars";
 import { defaultPalette, mountKlineCandleChart } from "./chart";
 import type { CandleChartHandle, CandleColors, Palette, UdfBar } from "./contract";
+import { hostFrame } from "./hostFrames";
 import { renderDayChart, type DayModel } from "./day/render";
 
 /**
@@ -11,6 +12,7 @@ import { renderDayChart, type DayModel } from "./day/render";
  * - `data`: the endpoint's bars (bars.ts); a new answer replaces the series.
  * - `msg:custom` workspace events named `stream`: messages `{op, bars}`, a
  *   replace or newest-bar updates. `stream-status` shows when the feed drops.
+ *   bdobb's own `refresh` event begins a frame (hostFrames.ts).
  * - `theme`: `{mode, tokens}`; for one transition release a bare mode too.
  * - `config`: the widget's settings (volume pane, candle colours).
  * - `symbol`, `interval`: the card's params; the title and the bar width.
@@ -132,7 +134,8 @@ export async function render({ model, el, signal }: { model: Model; el: HTMLElem
   function onEvent(...args: unknown[]) {
     const event = args[0];
     if (!record(event) || event.kind !== "workspace-event") return;
-    if (event.name === "stream" && Array.isArray(event.messages)) {
+    if (event.name === "refresh") hostFrame();
+    else if (event.name === "stream" && Array.isArray(event.messages)) {
       for (const raw of event.messages) {
         const change = readStreamMessage(raw);
         if (!change) continue;
