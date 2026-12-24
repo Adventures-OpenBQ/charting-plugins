@@ -20,7 +20,10 @@ The one entry module picks the widget by `meta.widgetId`.
   newest bar at an equal time and appends a later one. Other messages (such as
   raw quote rows) are ignored; turning ticks into bars is the feed's job, or the
   host's (bdobb folds live-grid's quotes and sends updates). A `retrying`
-  stream status shows a paused-feed note.
+  stream status shows a paused-feed note. bdobb also sends a `refresh` event at
+  each refresh of its display while bars stream, and the chart draws on it
+  (WebKit slows a cross-origin frame's own animation frames); a host that sends
+  none leaves the chart on its own frames.
 - **Params:** `symbol` titles the chart; `interval` (`1s`, `1m`, `5m`, `1h`,
   `1d`, …) sets the bar width and the clock: intraday in the reader's zone,
   daily and longer in UTC.
